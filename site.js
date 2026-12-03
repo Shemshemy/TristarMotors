@@ -936,8 +936,8 @@ async function init() {
     enterAdminPortal();
     return;
   }
-  const inventoryGrid = document.querySelector("#inventory-grid");
-  if (inventoryGrid) renderInventorySkeletons(inventoryGrid);
+  const carGrid = document.querySelector("#car-grid");
+  if (carGrid) renderInventorySkeletons(carGrid);
   try {
     await loadVehicles();
   } catch (error) {
