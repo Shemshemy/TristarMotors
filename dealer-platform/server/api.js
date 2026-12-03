@@ -360,8 +360,9 @@ export function createInventoryApi(inventory, {
       return `<article><a href="${esc(href)}"><img src="${esc(mainCarImage(car))}" alt="${esc(`${title} exterior`)}" width="480" loading="lazy"><h3>${esc(title)}</h3></a><p>${car.price == null || Number(car.price) === 0 ? "Ask for price" : `KSh ${Number(car.price).toLocaleString("en-KE")}`} · ${Number(car.mileage) === 0 ? "Inquire about mileage" : `${Number(car.mileage).toLocaleString("en-KE")} km`} · ${esc(car.status === "In Stock" ? "Available" : car.status)}</p><p>${esc(car.description || "Contact Tristar Motors in Nairobi to arrange a viewing.")}</p></article>`;
     }).join("");
     const skeletons = Array.from({ length: 6 }, () => `<article class="car-card car-card--skeleton" aria-hidden="true"><div class="car-image-wrap"></div><div class="car-info"><div class="car-topline"><span class="skeleton-line skeleton-line--sm"></span><span class="skeleton-line skeleton-line--xs"></span></div><span class="skeleton-line skeleton-line--title"></span><div class="skeleton-specs"><span class="skeleton-line"></span><span class="skeleton-line"></span></div><div class="car-bottom"><span class="skeleton-line skeleton-line--price"></span><span class="skeleton-line skeleton-line--btn"></span></div></div></article>`).join("");
+    const initialCarsScript = `<script type="application/json" id="initial-cars">${jsonForHtml(cars.map(publicCar))}</script>`;
     html = html.replace(/(<div class="car-grid" id="car-grid"[^>]*>)[\s\S]*?(<\/div>)/, `$1${skeletons}$2`);
-    html = html.replace("</body>", `<noscript><section><h2>Cars for sale in Nairobi</h2>${content}</section></noscript></body>`);
+    html = html.replace("</body>", `${initialCarsScript}<noscript><section><h2>Cars for sale in Nairobi</h2>${content}</section></noscript></body>`);
     response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff" });
     response.end(request.method === "HEAD" ? undefined : html);
   };

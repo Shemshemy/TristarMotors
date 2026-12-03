@@ -17,12 +17,23 @@ let inventoryUnavailable = false;
 
 async function loadVehicles() {
   let cars;
-  try {
-    const response = await fetch("/api/cars");
-    if (!response.ok) throw new Error("Inventory service is unavailable.");
-    cars = await response.json();
-  } catch {
-    throw new Error("Could not load vehicle listings.");
+  const embeddedCars = document.querySelector("#initial-cars");
+  if (embeddedCars) {
+    try {
+      cars = JSON.parse(embeddedCars.textContent || "[]");
+      embeddedCars.remove();
+    } catch {
+      cars = null;
+    }
+  }
+  if (!Array.isArray(cars)) {
+    try {
+      const response = await fetch("/api/cars");
+      if (!response.ok) throw new Error("Inventory service is unavailable.");
+      cars = await response.json();
+    } catch {
+      throw new Error("Could not load vehicle listings.");
+    }
   }
   inventoryUnavailable = false;
   vehicles = cars
@@ -252,7 +263,7 @@ function renderVehicles() {
   if (emptyState) emptyState.hidden = results.length > 0;
 
   // Render Product Cards
-  grid.innerHTML = pageResults.map((car) => {
+  grid.innerHTML = pageResults.map((car, index) => {
     const isSaved = savedVehicles.has(car.id);
     const waText = `Hello Tristar Motors, I am interested in purchasing the ${car.year} Mercedes-Benz ${car.model} (Cash Price: ${money(car.price)}). Is it available to view at your Nairobi viewing office?`;
     const waUrl = getWhatsAppUrl(waText);
@@ -260,7 +271,7 @@ function renderVehicles() {
     return `
       <article class="car-card" data-id="${escapeHTML(car.id)}">
         <a class="car-image-wrap" href="/cars/${encodeURIComponent(car.id)}" aria-label="View ${escapeHTML(car.year)} ${escapeHTML(car.make)} ${escapeHTML(car.model)}">
-          <img class="car-image" src="${escapeHTML(car.image)}" alt="${escapeHTML(`${car.year} ${car.make} ${car.model} exterior`)}" loading="lazy" draggable="false">
+          <img class="car-image" src="${escapeHTML(car.image)}" alt="${escapeHTML(`${car.year} ${car.make} ${car.model} exterior`)}" loading="${index < 6 ? "eager" : "lazy"}" decoding="async" ${index < 3 ? 'fetchpriority="high"' : ""} draggable="false">
           <span class="car-badge ${car.status === "Sold" ? "car-badge-sold" : car.status === "Pending" ? "car-badge-pending" : ""}">${escapeHTML(car.badge)}</span>
           <span class="car-condition-tag">${escapeHTML(car.chassis)}</span>
         </a>
