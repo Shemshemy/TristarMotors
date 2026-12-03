@@ -315,6 +315,7 @@ function renderVehicles() {
       </article>
     `;
   }).join("");
+  wireCardImageLoads(grid);
 
   renderInventoryPagination(totalPages);
 
@@ -864,6 +865,7 @@ function setupVehiclePage() {
       </article>
     `;
     }).join("");
+    wireCardImageLoads(relatedGrid);
   }
 }
 
@@ -888,12 +890,54 @@ function handleAdminRoute() {
   }
 }
 
+function renderInventorySkeletons(grid, count = 6) {
+  grid.setAttribute("aria-busy", "true");
+  grid.innerHTML = Array.from({ length: count }, () => `
+    <article class="car-card car-card--skeleton" aria-hidden="true">
+      <div class="car-image-wrap"></div>
+      <div class="car-info">
+        <div class="car-topline">
+          <span class="skeleton-line skeleton-line--sm"></span>
+          <span class="skeleton-line skeleton-line--xs"></span>
+        </div>
+        <span class="skeleton-line skeleton-line--title"></span>
+        <div class="skeleton-specs">
+          <span class="skeleton-line"></span>
+          <span class="skeleton-line"></span>
+        </div>
+        <div class="car-bottom">
+          <span class="skeleton-line skeleton-line--price"></span>
+          <span class="skeleton-line skeleton-line--btn"></span>
+        </div>
+      </div>
+    </article>
+  `).join("");
+}
+
+function wireCardImageLoads(container) {
+  if (!container) return;
+  container.removeAttribute("aria-busy");
+  container.querySelectorAll(".car-image").forEach((img) => {
+    const wrap = img.closest(".car-image-wrap");
+    if (!wrap) return;
+    if (img.complete) {
+      wrap.classList.add("is-loaded");
+      return;
+    }
+    const markLoaded = () => wrap.classList.add("is-loaded");
+    img.addEventListener("load", markLoaded, { once: true });
+    img.addEventListener("error", markLoaded, { once: true });
+  });
+}
+
 async function init() {
   window.addEventListener("hashchange", handleAdminRoute);
   if (location.hash.startsWith("#/admin")) {
     enterAdminPortal();
     return;
   }
+  const inventoryGrid = document.querySelector("#inventory-grid");
+  if (inventoryGrid) renderInventorySkeletons(inventoryGrid);
   try {
     await loadVehicles();
   } catch (error) {
