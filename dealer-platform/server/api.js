@@ -11,6 +11,9 @@ const JSON_HEADERS = { "Content-Type": "application/json; charset=utf-8", "Cache
 const MAX_BODY_BYTES = 1024 * 1024;
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 const UPLOAD_CATEGORIES = new Set(["front", "side", "rear", "interior", "other"]);
+const LEGACY_VEHICLE_SLUGS = new Map([
+  ["mercedes-benz-e250-avantgarde", "mercedes-benz-e250"],
+]);
 const STATIC_CONTENT_TYPES = new Map([
   [".css", "text/css; charset=utf-8"],
   [".html", "text/html; charset=utf-8"],
@@ -499,6 +502,18 @@ export function createInventoryApi(inventory, {
       if (staticDirectory && vehicleRoute && (request.method === "GET" || request.method === "HEAD")) {
         let id = "";
         try { id = decodeURIComponent(vehicleRoute[1]); } catch {}
+        const legacyTargetId = LEGACY_VEHICLE_SLUGS.get(id.toLowerCase());
+        if (legacyTargetId) {
+          const target = await inventory.get(legacyTargetId);
+          if (target?.make === "Mercedes-Benz" && target.status === "In Stock" && hasDisplayablePrice(target)) {
+            response.writeHead(301, { Location: `/cars/${encodeURIComponent(legacyTargetId)}`, "Cache-Control": "public, max-age=3600" });
+            response.end();
+            return;
+          }
+          response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" });
+          response.end("Vehicle not found");
+          return;
+        }
         const car = await inventory.get(id);
         if (!car && id.toLowerCase().startsWith("instagram-")) {
           const redirectId = await inventory.findPublishedCarIdForMedia(id.slice("instagram-".length));
