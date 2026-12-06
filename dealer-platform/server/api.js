@@ -318,6 +318,8 @@ export function createInventoryApi(inventory, {
       .replace(/<script>(\s*window\.dataLayer)/i, `<script nonce="${nonce}">$1`)
       .replace(/<meta name="description"[^>]*>/i, "")
       .replace("</head>", `${seo}</head>`);
+    html = html.replace(/<main\b([^>]*\bid="vehicle-detail"[^>]*)>/i,
+      (_match, attributes) => `<main${attributes} data-server-vehicle-id="${esc(car.id)}">`);
     const setText = (id, value) => {
       const pattern = new RegExp(`(<([a-z][a-z0-9:-]*)\\b[^>]*\\bid="${id}"[^>]*>)[\\s\\S]*?(<\\/\\2>)`, "i");
       html = html.replace(pattern, (_match, opening, _tag, closing) => `${opening}${esc(value)}${closing}`);
@@ -483,7 +485,7 @@ export function createInventoryApi(inventory, {
       }
       if (staticDirectory && (request.method === "GET" || request.method === "HEAD") && url.pathname === "/sitemap.xml") {
         const origin = siteOrigin(request);
-        const urls = (await inventory.list()).filter((car) => car.make === "Mercedes-Benz" && car.status === "In Stock" && hasDisplayablePrice(car)).map((car) => `<url><loc>${esc(origin)}/cars/${encodeURIComponent(car.id)}</loc></url>`).join("");
+        const urls = (await inventory.list()).filter((car) => car.make === "Mercedes-Benz" && car.status === "In Stock" && hasDisplayablePrice(car) && !LEGACY_VEHICLE_SLUGS.has(car.id.toLowerCase())).map((car) => `<url><loc>${esc(origin)}/cars/${encodeURIComponent(car.id)}</loc></url>`).join("");
         const xml = `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${esc(origin)}/</loc></url>${urls}</urlset>`;
         response.writeHead(200, { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=300" });
         response.end(request.method === "HEAD" ? undefined : xml);

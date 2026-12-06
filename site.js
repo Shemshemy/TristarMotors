@@ -660,9 +660,11 @@ function setupVehiclePage() {
   if (!detail) return;
 
   const params = new URLSearchParams(location.search);
-  const carId = decodeURIComponent(location.pathname.match(/^\/cars\/([^/]+)$/)?.[1] || params.get("car") || "");
+  const serverRenderedId = detail.dataset.serverVehicleId || "";
+  const carId = serverRenderedId || decodeURIComponent(location.pathname.match(/^\/cars\/([^/]+)$/)?.[1] || params.get("car") || "");
   const car = carId ? vehicles.find((v) => v.id === carId) : vehicles[0];
   if (!car) {
+    if (serverRenderedId && detail.querySelector("#detail-title")?.textContent.trim()) return;
     detail.innerHTML = `<div class="empty-state"><h1>Vehicle not found</h1><p>This vehicle may no longer be in our collection.</p><a class="button button-dark" href="/#inventory">Browse the collection</a></div>`;
     return;
   }
