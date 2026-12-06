@@ -107,11 +107,11 @@ function setSecurityHeaders(response, nonce) {
     "object-src 'none'",
     "frame-ancestors 'none'",
     "form-action 'self'",
-    `script-src 'self' 'wasm-unsafe-eval' 'nonce-${nonce}'`,
+    `script-src 'self' 'wasm-unsafe-eval' 'nonce-${nonce}' https://www.googletagmanager.com`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data: blob: https:",
-    "connect-src 'self'",
+    "connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com",
   ].join("; "));
   response.setHeader("X-Content-Type-Options", "nosniff");
   response.setHeader("X-Frame-Options", "DENY");
@@ -295,6 +295,7 @@ export function createInventoryApi(inventory, {
     const template = await readFile(htmlPath, "utf8");
     const seo = `<link rel="canonical" href="${esc(canonical)}"><meta name="description" content="${esc(description)}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${esc(canonical)}"><meta property="og:image" content="${esc(new URL(mainCarImage(car), origin).href)}"><meta property="og:type" content="product"><script nonce="${nonce}" type="application/ld+json">${jsonForHtml(item)}</script>`;
     let html = template.replace(/<title>.*?<\/title>/i, `<title>${esc(title)}</title>`)
+      .replace(/<script>(\s*window\.dataLayer)/i, `<script nonce="${nonce}">$1`)
       .replace(/<meta name="description"[^>]*>/i, "")
       .replace("</head>", `${seo}</head>`);
     const setText = (id, value) => {
@@ -351,6 +352,7 @@ export function createInventoryApi(inventory, {
     };
     const homepageSeo = `<meta property="og:url" content="${esc(canonical)}"><script nonce="${nonce}" type="application/ld+json">${jsonForHtml(dealership)}</script>`;
     html = html.replace(/<link rel="canonical" href="[^"]*">/i, `<link rel="canonical" href="${esc(canonical)}">`)
+      .replace(/<script>(\s*window\.dataLayer)/i, `<script nonce="${nonce}">$1`)
       .replace(/<meta name="description" content="[^"]*">/i, `<meta name="description" content="${esc(description)}">`)
       .replace("</head>", `${homepageSeo}</head>`);
     const cars = (await inventory.list()).filter((car) => car.make === "Mercedes-Benz" && hasDisplayablePrice(car));
