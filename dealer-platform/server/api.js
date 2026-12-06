@@ -299,7 +299,7 @@ export function createInventoryApi(inventory, {
       "@context": "https://schema.org", "@type": "Vehicle", name: `${car.year} ${car.make} ${car.model}${car.trim ? ` ${car.trim}` : ""}`,
       brand: { "@type": "Brand", name: car.make }, model: car.model, vehicleModelDate: String(car.year), bodyType: car.body || car.type,
       ...(Number(car.mileage) > 0 ? { mileageFromOdometer: { "@type": "QuantitativeValue", value: Number(car.mileage), unitCode: "KMT" } } : {}), image: [mainCarImage(car), ...(car.gallery || [])].filter(Boolean).map((image) => new URL(image, origin).href),
-      description: car.description || description, offers: { "@type": "Offer", url: canonical, ...(Number(car.price) > 0 ? { price: Number(car.price), priceCurrency: "KES" } : {}), availability: car.status === "In Stock" ? "https://schema.org/InStock" : car.status === "Sold" ? "https://schema.org/SoldOut" : "https://schema.org/LimitedAvailability", itemCondition: "https://schema.org/UsedCondition", seller: { "@type": "AutoDealer", name: "Tristar Motors", address: { "@type": "PostalAddress", addressLocality: "Nairobi", addressCountry: "KE" }, hasMap: "https://maps.app.goo.gl/BL8tkatuVavFeiKg6" } },
+      description: car.description || description, offers: { "@type": "Offer", url: canonical, ...(Number(car.price) > 0 ? { price: Number(car.price), priceCurrency: "KES" } : {}), availability: car.status === "In Stock" ? "https://schema.org/InStock" : car.status === "Sold" ? "https://schema.org/SoldOut" : "https://schema.org/LimitedAvailability", itemCondition: "https://schema.org/UsedCondition", seller: { "@type": "AutoDealer", name: "Tristar Motors", telephone: "+254734490475", address: { "@type": "PostalAddress", streetAddress: "La Colline Garden, Masaba Road, Upper Hill", addressLocality: "Nairobi", addressCountry: "KE" }, hasMap: "https://maps.app.goo.gl/BL8tkatuVavFeiKg6" } },
     };
     const htmlPath = staticFilePath(staticDirectory, "/vehicle.html");
     const template = await readFile(htmlPath, "utf8");
@@ -354,6 +354,7 @@ export function createInventoryApi(inventory, {
       telephone: "+254734490475",
       address: {
         "@type": "PostalAddress",
+        streetAddress: "La Colline Garden, Masaba Road, Upper Hill",
         addressLocality: "Nairobi",
         addressCountry: "KE",
       },
@@ -472,7 +473,7 @@ export function createInventoryApi(inventory, {
       }
       if (staticDirectory && (request.method === "GET" || request.method === "HEAD") && url.pathname === "/sitemap.xml") {
         const origin = siteOrigin(request);
-        const urls = (await inventory.list()).filter((car) => car.make === "Mercedes-Benz" && hasDisplayablePrice(car)).map((car) => `<url><loc>${esc(origin)}/cars/${encodeURIComponent(car.id)}</loc></url>`).join("");
+        const urls = (await inventory.list()).filter((car) => car.make === "Mercedes-Benz" && car.status !== "Sold" && hasDisplayablePrice(car)).map((car) => `<url><loc>${esc(origin)}/cars/${encodeURIComponent(car.id)}</loc></url>`).join("");
         const xml = `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${esc(origin)}/</loc></url>${urls}</urlset>`;
         response.writeHead(200, { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=300" });
         response.end(request.method === "HEAD" ? undefined : xml);
