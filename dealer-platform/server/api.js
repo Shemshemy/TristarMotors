@@ -480,7 +480,7 @@ export function createInventoryApi(inventory, {
       }
       if (staticDirectory && (request.method === "GET" || request.method === "HEAD") && url.pathname === "/sitemap.xml") {
         const origin = siteOrigin(request);
-        const urls = (await inventory.list()).filter((car) => car.make === "Mercedes-Benz" && car.status !== "Sold" && hasDisplayablePrice(car)).map((car) => `<url><loc>${esc(origin)}/cars/${encodeURIComponent(car.id)}</loc></url>`).join("");
+        const urls = (await inventory.list()).filter((car) => car.make === "Mercedes-Benz" && car.status === "In Stock" && hasDisplayablePrice(car)).map((car) => `<url><loc>${esc(origin)}/cars/${encodeURIComponent(car.id)}</loc></url>`).join("");
         const xml = `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${esc(origin)}/</loc></url>${urls}</urlset>`;
         response.writeHead(200, { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=300" });
         response.end(request.method === "HEAD" ? undefined : xml);
