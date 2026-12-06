@@ -5,6 +5,15 @@ import { Pool } from "pg";
 import { starterCars } from "../src/data.js";
 
 export const INVENTORY_STATUSES = ["In Stock", "Pending", "Sold"];
+export function slugifyVehicleId(car, fallbackId = "mercedes-benz") {
+  const base = [car.model || car.make || "mercedes-benz", car.year]
+    .filter((part) => part !== null && part !== undefined && String(part).trim() !== "")
+    .join(" ")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return base || fallbackId;
+}
 function normalizeFuel(fuel) { return String(fuel).toLowerCase() === "gasoline" ? "Petrol" : fuel; }
 function normalizeDrivetrain(value) {
   const v = String(value || "").trim(); const n = v.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -66,6 +75,7 @@ export class InventoryDatabase {
             ["GL & ML", "GLC & ML"],
           );
         }
+        await store.migratePostgresInstagramIds(client);
       } catch (error) {
         if (client) client.release();
         await store.pool.end();
@@ -99,6 +109,87 @@ export class InventoryDatabase {
         throw error;
       }
     }
+    this.migrateSqliteInstagramIds();
+  }
+
+  async migratePostgresInstagramIds(client) {
+    const { rows } = await client.query("SELECT id,data_json FROM inventory WHERE id LIKE 'instagram-%'");
+    for (const row of rows) {
+      const car = row.data_json;
+      const baseId = slugifyVehicleId(car, row.id);
+      if (baseId === row.id) continue;
+      let newId = baseId;
+      let suffix = 2;
+      while (newId !== row.id && (await client.query("SELECT 1 FROM inventory WHERE id=$1", [newId])).rows.length) {
+        newId = `${baseId}-${suffix}`;
+        suffix += 1;
+      }
+      const updatedCar = { ...car, id: newId };
+      await client.query("BEGIN");
+      try {
+        await client.query("UPDATE inventory SET id=$1,data_json=$2 WHERE id=$3", [newId, updatedCar, row.id]);
+        await client.query(
+          "UPDATE instagram_drafts SET data_json=jsonb_set(data_json, '{publishedCarId}', to_jsonb($1::text)), updated_at=now() WHERE status='published' AND (data_json->>'publishedCarId'=$2 OR LOWER(media_id)=$3)",
+          [newId, row.id, row.id.slice("instagram-".length).toLowerCase()],
+        );
+        await client.query("COMMIT");
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      }
+    }
+  }
+
+  migrateSqliteInstagramIds() {
+    const rows = this.db.prepare("SELECT id,data_json FROM inventory WHERE id LIKE 'instagram-%'").all();
+    if (!rows.length) return;
+    const existsStmt = this.db.prepare("SELECT 1 FROM inventory WHERE id=?");
+    const updateInvStmt = this.db.prepare("UPDATE inventory SET id=?,data_json=? WHERE id=?");
+    const publishedDrafts = this.db.prepare("SELECT media_id,data_json FROM instagram_drafts WHERE status='published'").all();
+    const updateDraftStmt = this.db.prepare("UPDATE instagram_drafts SET data_json=?,updated_at=CURRENT_TIMESTAMP WHERE media_id=?");
+    this.db.exec("BEGIN");
+    try {
+      for (const row of rows) {
+        const car = JSON.parse(row.data_json);
+        const baseId = slugifyVehicleId(car, row.id);
+        if (baseId === row.id) continue;
+        let newId = baseId;
+        let suffix = 2;
+        while (newId !== row.id && existsStmt.get(newId)) {
+          newId = `${baseId}-${suffix}`;
+          suffix += 1;
+        }
+        updateInvStmt.run(newId, JSON.stringify({ ...car, id: newId }), row.id);
+        const mediaSuffix = row.id.slice("instagram-".length).toLowerCase();
+        for (const draftRow of publishedDrafts) {
+          const draftData = JSON.parse(draftRow.data_json);
+          if (draftData.publishedCarId === row.id || draftRow.media_id.toLowerCase() === mediaSuffix) {
+            draftData.publishedCarId = newId;
+            updateDraftStmt.run(JSON.stringify(draftData), draftRow.media_id);
+          }
+        }
+      }
+      this.db.exec("COMMIT");
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  async findPublishedCarIdForMedia(mediaId) {
+    const target = String(mediaId || "").toLowerCase();
+    if (!target) return null;
+    if (this.pool) {
+      const { rows } = await this.pool.query(
+        "SELECT data_json->>'publishedCarId' AS car_id FROM instagram_drafts WHERE status='published' AND LOWER(media_id)=$1 LIMIT 1",
+        [target],
+      );
+      return rows[0]?.car_id || null;
+    }
+    const row = this.db.prepare(
+      "SELECT data_json FROM instagram_drafts WHERE status='published' AND LOWER(media_id)=? LIMIT 1",
+    ).get(target);
+    return row ? (JSON.parse(row.data_json).publishedCarId || null) : null;
   }
 
   list() {

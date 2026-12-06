@@ -4,7 +4,7 @@ import { createReadStream } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { extname, join, resolve, sep } from "node:path";
 import { AdminAuth } from "./auth.js";
-import { INVENTORY_STATUSES } from "./inventory.js";
+import { INVENTORY_STATUSES, slugifyVehicleId } from "./inventory.js";
 import { RateLimiter, getClientIp } from "./limiter.js";
 
 const JSON_HEADERS = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
@@ -137,16 +137,6 @@ async function readJson(request, maxBodyBytes = MAX_BODY_BYTES) {
   } catch {
     throw Object.assign(new Error("Request body must be a JSON object"), { status: 400 });
   }
-}
-
-function slugifyVehicleId(car, fallbackId = "mercedes-benz") {
-  const base = [car.model || car.make || "mercedes-benz", car.year]
-    .filter((part) => part !== null && part !== undefined && String(part).trim() !== "")
-    .join(" ")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  return base || fallbackId;
 }
 
 async function uniqueVehicleId(inventory, baseId) {
@@ -502,6 +492,14 @@ export function createInventoryApi(inventory, {
         let id = "";
         try { id = decodeURIComponent(vehicleRoute[1]); } catch {}
         const car = await inventory.get(id);
+        if (!car && id.toLowerCase().startsWith("instagram-")) {
+          const redirectId = await inventory.findPublishedCarIdForMedia(id.slice("instagram-".length));
+          if (redirectId && await inventory.get(redirectId)) {
+            response.writeHead(301, { Location: `/cars/${encodeURIComponent(redirectId)}`, "Cache-Control": "public, max-age=3600" });
+            response.end();
+            return;
+          }
+        }
         if (!car || car.make !== "Mercedes-Benz" || !hasDisplayablePrice(car)) {
           response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" });
           response.end("Vehicle not found");

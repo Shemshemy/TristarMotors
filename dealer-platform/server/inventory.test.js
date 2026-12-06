@@ -346,6 +346,12 @@ test("serves the production storefront and persistent uploads without swallowing
     assert.ok(cspNonce, "vehicle JSON-LD should use a CSP nonce");
     assert.ok(routeHtml.includes(`<script nonce="${cspNonce}" type="application/ld+json">`));
 
+    await database.importInstagramDrafts([{ mediaId: "Legacy_Redirect_01", caption: "Test", imageUrls: ["https://scontent.cdninstagram.com/t.jpg"] }]);
+    await database.setInstagramDraftStatus("Legacy_Redirect_01", "published", "c180-avantgarde-2014");
+    const legacyRedirect = await fetch(`${url}/cars/instagram-legacy_redirect_01`, { redirect: "manual" });
+    assert.equal(legacyRedirect.status, 301);
+    assert.equal(legacyRedirect.headers.get("location"), "/cars/c180-avantgarde-2014");
+
     const asset = await fetch(`${url}/assets/app.js`);
     assert.equal(asset.headers.get("content-type"), "text/javascript; charset=utf-8");
     assert.match(await asset.text(), /storefront/);
@@ -527,6 +533,7 @@ test("publishes a reviewed Instagram draft only after approval and copies its im
     assert.equal(database.get(expectedCarId).status, "In Stock");
     assert.deepEqual(await (await adminFetch("/api/instagram/drafts")).json(), []);
     assert.ok([...uploadedObjects.keys()].some((key) => key.startsWith("cars/instagram-")));
+    assert.equal(await database.findPublishedCarIdForMedia(mediaId), expectedCarId);
   } finally {
     globalThis.fetch = realFetch;
   }
@@ -566,4 +573,13 @@ test("rejects untrusted Instagram draft images and prioritizes available cars in
     body: JSON.stringify({ id: "instagram-unapproved-draft", year: 2024, make: "Mercedes-Benz", model: "C200", mileage: 0 }),
   });
   assert.equal(directDraftPost.status, 400);
+
+  database.db.prepare("INSERT INTO inventory VALUES(?,?,?)").run(
+    "instagram-legacy_post_99",
+    JSON.stringify({ id: "instagram-legacy_post_99", year: 2016, make: "Mercedes-Benz", model: "E250 AMG", status: "In Stock", price: 3_200_000, mileage: 64_000 }),
+    "In Stock",
+  );
+  database.migrateSqliteInstagramIds();
+  assert.equal(database.get("instagram-legacy_post_99"), null);
+  assert.equal(database.get("e250-amg-2016")?.model, "E250 AMG");
 });
