@@ -307,6 +307,7 @@ h1 em, h2 em, h3 em {
 .brand {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   width: 170px;
   flex-shrink: 0;
 }
@@ -391,6 +392,7 @@ h1 em, h2 em, h3 em {
   display: flex;
   align-items: center;
   height: 100%;
+  white-space: nowrap;
   font-size: 13.5px;
   font-family: var(--header-font);
   letter-spacing: 0.015em;
@@ -439,7 +441,12 @@ h1 em, h2 em, h3 em {
 .header-actions {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 14px;
+}
+
+.button-header-cta {
+  white-space: nowrap;
 }
 
 .icon-button {
@@ -2631,6 +2638,12 @@ body:has(#vehicle-detail) em {
 /* ==========================================================================
    RESPONSIVE MEDIA QUERIES
    ========================================================================= */
+@media (max-width: 1200px) {
+  .main-nav {
+    gap: 20px;
+  }
+}
+
 @media (max-width: 1080px) {
   :root {
     --shell: calc(100% - 44px);
@@ -2664,6 +2677,66 @@ body:has(#vehicle-detail) em {
   }
   .detail-layout {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 1024px) {
+  .site-header {
+    padding-inline: 20px;
+  }
+
+  .main-nav {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    height: auto;
+    background: rgba(248, 248, 246, 0.98);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    flex-direction: column;
+    padding: 16px 20px 24px;
+    border-bottom: 1px solid var(--border);
+    box-shadow: 0 16px 32px rgba(0, 0, 0, 0.1);
+    gap: 0;
+  }
+
+  .main-nav.open {
+    display: flex;
+  }
+
+  .main-nav a {
+    height: 48px;
+    font-size: 15px;
+    border-bottom: 1px solid var(--border-light);
+    width: 100%;
+  }
+
+  .site-header.header-hero:not(.scrolled) .main-nav.open a,
+  .site-header.header-hero:not(.scrolled) .main-nav.open a:hover,
+  .site-header.header-hero:not(.scrolled) .main-nav.open a.active {
+    color: var(--ink);
+  }
+
+  .main-nav a.active::after {
+    display: none;
+  }
+
+  .main-nav a.active {
+    box-shadow: inset 3px 0 0 var(--gold);
+    padding-left: 12px;
+  }
+
+  .header-actions {
+    order: 1;
+    margin-left: auto;
+  }
+
+  .menu-toggle {
+    display: flex;
+    order: 2;
+    margin-left: 10px;
   }
 }
 
