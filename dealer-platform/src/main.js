@@ -989,7 +989,7 @@ function renderAdmin(){
       }
       return;
     }
-    fields.id=editId||`${fields.make}-${fields.model}`.toLowerCase().replace(/[^a-z0-9]+/g,"-");fields.badge=String(form.get("badges")).split(",").map(value=>value.trim()).filter(Boolean)[0]||"Available";fields.galleryByCategory=structuredClone(draftGallery);fields.gallery=photoCategories.flatMap(([key])=>fields.galleryByCategory[key]);if(!fields.gallery.length)fields.gallery=[fields.image];fields.frameBase=base;fields.frames=base.includes("{frame}")?Array.from({length:24},(_,i)=>base.replace("{frame}",String(i+1).padStart(2,"0"))):[];
+    fields.id=editId||`${fields.model||fields.make}-${fields.year||""}`.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");fields.badge=String(form.get("badges")).split(",").map(value=>value.trim()).filter(Boolean)[0]||"Available";fields.galleryByCategory=structuredClone(draftGallery);fields.gallery=photoCategories.flatMap(([key])=>fields.galleryByCategory[key]);if(!fields.gallery.length)fields.gallery=[fields.image];fields.frameBase=base;fields.frames=base.includes("{frame}")?Array.from({length:24},(_,i)=>base.replace("{frame}",String(i+1).padStart(2,"0"))):[];
     try {
       const method=editId?"PUT":"POST";
       const saveRequest = editId ? apiRequestWithRetry : apiRequest;

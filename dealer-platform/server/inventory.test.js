@@ -496,8 +496,9 @@ test("publishes a reviewed Instagram draft only after approval and copies its im
     }] }),
   });
   assert.equal(pending.status, 200);
-  const carId = `instagram-${mediaId}`;
-  assert.equal(await database.get(carId), null, "an imported draft must not enter public inventory");
+  const expectedCarId = "c200-2020";
+  assert.equal(await database.get(`instagram-${mediaId}`), null, "an imported draft must not enter public inventory");
+  assert.equal(await database.get(expectedCarId), null, "an unapproved draft must not enter public inventory");
 
   const realFetch = globalThis.fetch;
   globalThis.fetch = (input, options) => {
@@ -520,10 +521,10 @@ test("publishes a reviewed Instagram draft only after approval and copies its im
     });
     assert.equal(response.status, 201);
     const result = await response.json();
-    assert.equal(result.car.id, carId);
+    assert.equal(result.car.id, expectedCarId);
     assert.equal(result.car.status, "In Stock");
     assert.match(result.car.image, /^https:\/\/images\.example\.test\/cars\/instagram-/);
-    assert.equal(database.get(carId).status, "In Stock");
+    assert.equal(database.get(expectedCarId).status, "In Stock");
     assert.deepEqual(await (await adminFetch("/api/instagram/drafts")).json(), []);
     assert.ok([...uploadedObjects.keys()].some((key) => key.startsWith("cars/instagram-")));
   } finally {

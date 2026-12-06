@@ -139,7 +139,27 @@ async function readJson(request, maxBodyBytes = MAX_BODY_BYTES) {
   }
 }
 
-function validateCar(value, id) {
+function slugifyVehicleId(car, fallbackId = "mercedes-benz") {
+  const base = [car.model || car.make || "mercedes-benz", car.year]
+    .filter((part) => part !== null && part !== undefined && String(part).trim() !== "")
+    .join(" ")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return base || fallbackId;
+}
+
+async function uniqueVehicleId(inventory, baseId) {
+  let candidate = baseId;
+  let suffix = 2;
+  while (await inventory.get(candidate)) {
+    candidate = `${baseId}-${suffix}`;
+    suffix += 1;
+  }
+  return candidate;
+}
+
+function validateCar(value, id, { allowMissingYear = false } = {}) {
   if (Object.keys(value).some((field) => !allowedFields.has(field))) {
     return "Vehicle contains an unsupported field";
   }
@@ -147,7 +167,7 @@ function validateCar(value, id) {
   if (!INVENTORY_STATUSES.includes(car.status)) return "Status must be In Stock, Pending, or Sold";
   if (car.mainImageManual !== undefined && typeof car.mainImageManual !== "boolean") return "mainImageManual must be a boolean";
   const year = Number(car.year);
-  if (!String(id).startsWith("instagram-") && (!Number.isInteger(year) || year < 1886 || year > 2035)) return "Year must be between 1886 and 2035";
+  if (!(allowMissingYear && car.year == null) && (!Number.isInteger(year) || year < 1886 || year > 2035)) return "Year must be between 1886 and 2035";
   if (!String(car.make || "").trim() || !String(car.model || "").trim()) return "Make and model are required";
   if (car.price !== null && (!Number.isFinite(Number(car.price)) || Number(car.price) < 0)) {
     return "Price must be zero or greater, or null";
@@ -589,10 +609,14 @@ export function createInventoryApi(inventory, {
         const value = await readJson(request);
         const rawYear = value.car?.year;
         const numericYear = rawYear == null || String(rawYear).trim() === "" ? null : Number(rawYear);
-        const car = { ...value.car, id: `instagram-${mediaId.toLowerCase()}`, status: "In Stock", make: String(value.car?.make || "").trim(), model: String(value.car?.model || "").trim(), year: Number.isInteger(numericYear) && numericYear > 0 ? numericYear : null, price: value.car?.price == null ? 0 : Number(value.car.price), mileage: value.car?.mileage == null ? 0 : Number(value.car.mileage), description: String(value.car?.description || draft.caption || "").trim() };
+        const draftMake = String(value.car?.make || "").trim();
+        const draftModel = String(value.car?.model || "").trim();
+        const draftYear = Number.isInteger(numericYear) && numericYear > 0 ? numericYear : null;
+        if (draft.publishedCarId && await inventory.get(draft.publishedCarId)) { send(response, 409, { error: "This Instagram post already has a vehicle listing" }); return; }
+        const carId = await uniqueVehicleId(inventory, slugifyVehicleId({ make: draftMake, model: draftModel, year: draftYear }, `instagram-${mediaId.toLowerCase()}`));
+        const car = { ...value.car, id: carId, status: "In Stock", make: draftMake, model: draftModel, year: draftYear, price: value.car?.price == null ? 0 : Number(value.car.price), mileage: value.car?.mileage == null ? 0 : Number(value.car.mileage), description: String(value.car?.description || draft.caption || "").trim() };
         if (!Number.isFinite(Number(car.price)) || Number(car.price) < 0) { send(response, 400, { error: "Set a valid asking price before publishing this listing" }); return; }
         if (!Array.isArray(draft.imageUrls) || !draft.imageUrls.length) { send(response, 400, { error: "This post has no usable image; edit the listing manually before publishing" }); return; }
-        if (await inventory.get(car.id)) { send(response, 409, { error: "This Instagram post already has a vehicle listing" }); return; }
         const total = draft.imageUrls.length;
         let completed = 0;
         approvalProgress.set(mediaId, { phase: "Preparing photos", percent: 5, complete: 0, total });
@@ -608,7 +632,7 @@ export function createInventoryApi(inventory, {
         car.image = imageUrls[0];
         car.galleryByCategory = { front: [imageUrls[0]], other: imageUrls.slice(1) };
         car.gallery = imageUrls;
-        const error = validateCar(car, car.id);
+        const error = validateCar(car, car.id, { allowMissingYear: true });
         if (error) { send(response, 400, { error }); return; }
         const saved = await inventory.save(car);
         approvalProgress.set(mediaId, { phase: "Saving listing", percent: 92, complete: total, total });
