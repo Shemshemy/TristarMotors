@@ -279,14 +279,21 @@ export function createInventoryApi(inventory, {
 } = {}) {
   const auth = new AdminAuth(adminPassword, { passwordFilePath });
   const approvalProgress = new Map();
-  const configuredSiteUrl = process.env.TRISTAR_SITE_URL || process.env.RENDER_EXTERNAL_URL ||
-    (process.env.NODE_ENV === "production" ? "https://tristarmotors.co.ke" : "");
+  const configuredSiteUrl = process.env.TRISTAR_SITE_URL ||
+    (process.env.NODE_ENV === "production" ? "https://tristarmotors.co.ke" : process.env.RENDER_EXTERNAL_URL || "");
   const siteOrigin = (request) => {
     if (configuredSiteUrl) {
-      try { return new URL(configuredSiteUrl).origin; } catch { return "https://tristarmotors.co.ke"; }
+      try {
+        const origin = new URL(configuredSiteUrl).origin;
+        if (!origin.toLowerCase().endsWith(".onrender.com")) return origin;
+      } catch {
+        return "https://tristarmotors.co.ke";
+      }
     }
     const host = request.headers.host;
-    if (!host || !/^[a-z0-9.-]+(?::\d{1,5})?$/i.test(host)) return "https://tristarmotors.co.ke";
+    if (!host || !/^[a-z0-9.-]+(?::\d{1,5})?$/i.test(host) || host.toLowerCase().split(":")[0].endsWith(".onrender.com")) {
+      return "https://tristarmotors.co.ke";
+    }
     return `${request.headers["x-forwarded-proto"] === "https" ? "https" : "http"}://${host}`;
   };
   const esc = (value = "") => String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
