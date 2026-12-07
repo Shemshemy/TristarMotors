@@ -15,13 +15,11 @@ const LEGACY_VEHICLE_SLUGS = new Map([
   ["mercedes-benz-e250-avantgarde", "mercedes-benz-e250"],
 ]);
 const SELL_FAQ_ITEMS = [
-  ["Do I have to leave my car at your yard while you sell it?", "No. Tristar Motors operates as a consignment brokerage, not a storage yard. Bring your Mercedes-Benz to our Upperhill office on Masaba Road for a complimentary professional photo and walkaround video shoot, then drive it home the same day. Keep using your vehicle while we market it to qualified buyers."],
-  ["How much does it cost to list my Mercedes with Tristar Motors?", "Listing, photography, and walkaround video production at our Nairobi office are free. We earn an agreed brokerage commission only after we match you with a buyer and the sale is completed."],
-  ["How do viewings and test drives work if I keep my car?", "We screen and vet inquiries first. When a serious cash or bank-finance buyer is ready, we schedule an appointment at a mutually convenient time and location, typically our Upperhill office."],
-  ["Who handles vehicle inspection and mechanical verification?", "The owner and prospective buyer coordinate an independent pre-purchase inspection at their preferred Mercedes-Benz specialist garage in Nairobi. Tristar facilitates transparent introductions and documentation verification between both parties."],
-  ["Can I buy a car through bank or SACCO asset financing?", "Many consignment vehicles may qualify for bank or SACCO asset financing in Kenya, depending on the vehicle’s year of manufacture and your lender’s terms. Contact us on WhatsApp from any listing to confirm financing eligibility and logbook status."],
-  ["How do I book a viewing or request more details on a car?", "Use the WhatsApp button on any vehicle listing at tristarmotors.co.ke or call +254 734 490 475 to verify current availability, ask questions, or schedule an in-person viewing in Upperhill, Nairobi."],
-  ["Where is Tristar Motors located?", "Our brokerage office is at La Colline Gardens, Masaba Road, Upperhill, Nairobi, near Carrefour Mega. Viewings are by appointment so we can coordinate directly with the vehicle owner."],
+  ['How do I book a viewing or request more details on a car?', 'Use WhatsApp on any vehicle listing or call +254 734 490 475. We can answer questions and arrange a viewing by appointment in Upperhill, Nairobi.'],
+  ['Do I have to leave my car at your yard while you sell it?', 'No. Tristar Motors is a consignment brokerage, not a storage yard. Bring your Mercedes-Benz to our Upperhill office for complimentary photos and a walkaround video, then take it home and keep driving while we market it.'],
+  ['Where is Tristar Motors located?', 'Our office is at La Colline Gardens, Masaba Road, Upperhill, Nairobi, near Carrefour Mega. Viewings are by appointment.'],
+  ['Who handles vehicle inspection and mechanical verification?', 'Tristar Motors coordinates with the buyer on a suitable time and place to bring their independent mechanic to view and inspect the vehicle.'],
+  ['Are test drives offered?', 'Yes. After you inquire with us, we’ll make the vehicle available for a test drive.'],
 ];
 const STATIC_CONTENT_TYPES = new Map([
   [".css", "text/css; charset=utf-8"],
