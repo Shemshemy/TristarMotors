@@ -270,7 +270,7 @@ function renderVehicles() {
 
     return `
       <article class="car-card" data-id="${escapeHTML(car.id)}">
-        <a class="car-image-wrap" href="/cars/${encodeURIComponent(car.id)}" aria-label="View ${escapeHTML(car.year)} ${escapeHTML(car.make)} ${escapeHTML(car.model)}">
+        <a class="car-image-wrap" href="/cars/${encodeURIComponent(car.slug || car.id)}" aria-label="View ${escapeHTML(car.year)} ${escapeHTML(car.make)} ${escapeHTML(car.model)}">
           <img class="car-image" src="${escapeHTML(car.image)}" alt="${escapeHTML(`${car.year} ${car.make} ${car.model} exterior`)}" loading="${index < 6 ? "eager" : "lazy"}" decoding="async" ${index < 3 ? 'fetchpriority="high"' : ""} draggable="false">
           <span class="car-badge ${car.status === "Sold" ? "car-badge-sold" : car.status === "Pending" ? "car-badge-pending" : ""}">${escapeHTML(car.badge)}</span>
           <span class="car-condition-tag">${escapeHTML(car.chassis)}</span>
@@ -284,7 +284,7 @@ function renderVehicles() {
             <span class="car-year">${escapeHTML(car.year)}</span>
           </div>
           <h3 class="car-title">
-            <a href="/cars/${encodeURIComponent(car.id)}">${escapeHTML(car.model)}</a>
+            <a href="/cars/${encodeURIComponent(car.slug || car.id)}">${escapeHTML(car.model)}</a>
           </h3>
           <div class="car-specs">
             <div class="car-spec-item" title="Odometer">
@@ -317,7 +317,7 @@ function renderVehicles() {
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12.04 2a9.9 9.9 0 0 0-8.48 15.02L2 22l5.14-1.35A9.9 9.9 0 1 0 12.04 2Zm0 17.98a8.1 8.1 0 0 1-4.13-1.13l-.3-.18-3.05.8.82-2.97-.2-.31A8.1 8.1 0 1 1 12.04 20Zm4.45-6.06c-.24-.12-1.43-.7-1.65-.78-.22-.08-.38-.12-.54.12-.16.24-.62.78-.76.94-.14.16-.28.18-.52.06-.24-.12-1.02-.38-1.94-1.2-.72-.64-1.2-1.43-1.34-1.67-.14-.24-.02-.37.1-.49.1-.1.24-.28.36-.42.12-.14.16-.24.24-.4.08-.16.04-.3-.02-.42-.06-.12-.54-1.3-.74-1.78-.2-.47-.4-.4-.54-.4h-.46c-.16 0-.42.06-.64.3-.22.24-.84.82-.84 2s.86 2.32.98 2.48c.12.16 1.68 2.56 4.06 3.58.56.24 1 .39 1.34.5.56.18 1.07.16 1.47.1.45-.07 1.43-.58 1.63-1.14.2-.56.2-1.04.14-1.14-.06-.1-.22-.16-.46-.28Z"/></svg>
                 <span>WhatsApp</span>
               </a>
-              <a class="car-link" href="/cars/${encodeURIComponent(car.id)}">
+              <a class="car-link" href="/cars/${encodeURIComponent(car.slug || car.id)}">
                 <span>Details</span> <span aria-hidden="true">↗</span>
               </a>
             </div>
@@ -662,7 +662,7 @@ function setupVehiclePage() {
   const params = new URLSearchParams(location.search);
   const serverRenderedId = detail.dataset.serverVehicleId || "";
   const carId = serverRenderedId || decodeURIComponent(location.pathname.match(/^\/cars\/([^/]+)$/)?.[1] || params.get("car") || "");
-  const car = carId ? vehicles.find((v) => v.id === carId) : vehicles[0];
+  const car = carId ? vehicles.find((v) => v.id === carId || v.slug === carId) : vehicles[0];
   if (!car) {
     if (serverRenderedId && detail.querySelector("#detail-title")?.textContent.trim()) return;
     detail.innerHTML = `<div class="empty-state"><h1>Vehicle not found</h1><p>This vehicle may no longer be in our collection.</p><a class="button button-dark" href="/#inventory">Browse the collection</a></div>`;
@@ -851,13 +851,13 @@ function setupVehiclePage() {
       const relatedWaUrl = getWhatsAppUrl(relatedWaText);
       return `
       <article class="car-card">
-        <a class="car-image-wrap" href="/cars/${encodeURIComponent(r.id)}">
+        <a class="car-image-wrap" href="/cars/${encodeURIComponent(r.slug || r.id)}">
           <img class="car-image" src="${r.image}" alt="${r.year} Mercedes-Benz ${r.model} exterior" loading="lazy" draggable="false">
           <span class="car-badge">${r.badge}</span>
         </a>
         <div class="car-info">
           <div class="car-topline"><span class="car-make">${r.class}</span><span class="car-year">${r.year}</span></div>
-          <h4 class="car-title" style="font-size: 16px; margin: 4px 0 10px;"><a href="/cars/${encodeURIComponent(r.id)}">${r.model}</a></h4>
+          <h4 class="car-title" style="font-size: 16px; margin: 4px 0 10px;"><a href="/cars/${encodeURIComponent(r.slug || r.id)}">${r.model}</a></h4>
           <div class="car-bottom">
             <div class="car-price-block">
               <span class="car-price-label">Asking price</span>
@@ -871,7 +871,7 @@ function setupVehiclePage() {
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12.04 2a9.9 9.9 0 0 0-8.48 15.02L2 22l5.14-1.35A9.9 9.9 0 1 0 12.04 2Zm0 17.98a8.1 8.1 0 0 1-4.13-1.13l-.3-.18-3.05.8.82-2.97-.2-.31A8.1 8.1 0 1 1 12.04 20Zm4.45-6.06c-.24-.12-1.43-.7-1.65-.78-.22-.08-.38-.12-.54.12-.16.24-.62.78-.76.94-.14.16-.28.18-.52.06-.24-.12-1.02-.38-1.94-1.2-.72-.64-1.2-1.43-1.34-1.67-.14-.24-.02-.37.1-.49.1-.1.24-.28.36-.42.12-.14.16-.24.24-.4.08-.16.04-.3-.02-.42-.06-.12-.54-1.3-.74-1.78-.2-.47-.4-.4-.54-.4h-.46c-.16 0-.42.06-.64.3-.22.24-.84.82-.84 2s.86 2.32.98 2.48c.12.16 1.68 2.56 4.06 3.58.56.24 1 .39 1.34.5.56.18 1.07.16 1.47.1.45-.07 1.43-.58 1.63-1.14.2-.56.2-1.04.14-1.14-.06-.1-.22-.16-.46-.28Z"/></svg>
                 <span>WhatsApp</span>
               </a>
-              <a class="car-link" href="/cars/${encodeURIComponent(r.id)}">Details ↗</a>
+              <a class="car-link" href="/cars/${encodeURIComponent(r.slug || r.id)}">Details ↗</a>
             </div>
           </div>
         </div>
@@ -943,12 +943,37 @@ function wireCardImageLoads(container) {
   });
 }
 
+function setupSellFaq() {
+  const dialog = document.querySelector("#sell-faq-dialog");
+  if (!dialog || typeof dialog.showModal !== "function") return;
+  const title = dialog.querySelector("#sell-faq-dialog-title");
+  const answer = dialog.querySelector("#sell-faq-dialog-answer");
+
+  document.querySelectorAll("[data-faq-question]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const itemAnswer = button.closest(".sell-faq-item")?.querySelector(".sell-faq-answer");
+      if (!itemAnswer) return;
+      title.textContent = button.dataset.faqQuestion || button.textContent.trim();
+      answer.textContent = itemAnswer.textContent.trim();
+      dialog.showModal();
+    });
+  });
+
+  dialog.querySelectorAll("[data-faq-close]").forEach((button) => {
+    button.addEventListener("click", () => dialog.close());
+  });
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+}
+
 async function init() {
   window.addEventListener("hashchange", handleAdminRoute);
   if (location.hash.startsWith("#/admin")) {
     enterAdminPortal();
     return;
   }
+  setupSellFaq();
   const carGrid = document.querySelector("#car-grid");
   if (carGrid) renderInventorySkeletons(carGrid);
   try {

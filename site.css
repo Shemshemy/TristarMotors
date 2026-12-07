@@ -3310,6 +3310,379 @@ body:has(#vehicle-detail) em {
   pointer-events: none;
 }
 
+/* Consignment landing page */
+.sell-page {
+  padding: 92px 0 64px;
+}
+
+.sell-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(300px, 0.95fr);
+  gap: clamp(32px, 6vw, 84px);
+  align-items: center;
+  padding-top: 34px;
+  padding-bottom: 76px;
+}
+
+.sell-hero-copy h1 {
+  max-width: 720px;
+  margin: 18px 0;
+  color: #141414;
+  font-size: clamp(38px, 5.4vw, 68px);
+  line-height: 1.04;
+  letter-spacing: -0.045em;
+}
+
+.sell-hero-copy h1 em {
+  color: #a17a32;
+  font-style: normal;
+}
+
+.sell-lede {
+  max-width: 590px;
+  margin: 0 0 26px;
+  color: #66645f;
+  font-size: clamp(16px, 1.7vw, 19px);
+  line-height: 1.7;
+}
+
+.sell-benefit-grid {
+  display: grid;
+  gap: 12px;
+}
+
+.sell-benefit-card {
+  position: relative;
+  padding: 21px 24px 22px;
+  border: 1px solid #e8e5df;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 12px 38px rgba(20, 20, 20, 0.045);
+}
+
+.sell-benefit-number {
+  color: #a17a32;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .12em;
+}
+
+.sell-benefit-card h2 {
+  margin: 8px 0 5px;
+  color: #191919;
+  font-size: 19px;
+}
+
+.sell-benefit-card p,
+.sell-section-heading > p:last-child,
+.sell-steps p,
+.sell-contact p {
+  margin: 0;
+  color: #6c6a66;
+  line-height: 1.65;
+}
+
+.sell-process {
+  padding-top: 62px;
+  padding-bottom: 76px;
+  border-top: 1px solid #e8e5df;
+}
+
+.sell-section-heading {
+  max-width: 650px;
+  margin-bottom: 30px;
+}
+
+.sell-section-heading h2,
+.sell-contact h2 {
+  margin: 12px 0;
+  color: #191919;
+  font-size: clamp(28px, 3.5vw, 42px);
+  letter-spacing: -.035em;
+}
+
+.sell-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.sell-steps article {
+  padding: 22px;
+  border-radius: 14px;
+  background: #f5f4f1;
+}
+
+.sell-steps article > span {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 50%;
+  background: #171717;
+  color: #fff;
+  font-weight: 700;
+}
+
+.sell-steps h3 {
+  margin: 18px 0 7px;
+  color: #191919;
+  font-size: 18px;
+}
+
+.sell-faq {
+  padding-top: 58px;
+  padding-bottom: 76px;
+  border-top: 1px solid #e8e5df;
+}
+
+.sell-faq-layout {
+  display: grid;
+  grid-template-columns: minmax(230px, .72fr) minmax(0, 1.8fr);
+  align-items: start;
+  gap: clamp(26px, 5vw, 64px);
+}
+
+.sell-faq-contact {
+  position: sticky;
+  top: 104px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #111315 0%, #25231f 100%);
+  color: #fff;
+  text-align: center;
+}
+
+.sell-faq-car {
+  position: relative;
+  height: 156px;
+  overflow: hidden;
+  background: #171717;
+}
+
+.sell-faq-car img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 58%;
+}
+
+.sell-faq-car::after {
+  position: absolute;
+  inset: 35% 0 0;
+  background: linear-gradient(transparent, rgba(15, 17, 20, .78));
+  content: "";
+}
+
+.sell-faq-car span {
+  position: absolute;
+  z-index: 1;
+  right: 16px;
+  bottom: 12px;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .13em;
+}
+
+.sell-faq-contact-body { padding: 24px 26px 28px; }
+
+.sell-faq-icon {
+  display: grid;
+  width: 62px;
+  height: 62px;
+  margin: 0 auto 20px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(180, 134, 43, .2);
+}
+
+.sell-faq-icon svg { width: 34px; fill: #d4b46d; }
+
+.sell-faq-contact h2 {
+  margin: 0 0 12px;
+  color: #fff;
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+.sell-faq-contact p {
+  margin: 0 auto 22px;
+  color: #dedbd4;
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.sell-faq-contact-button {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 999px;
+  background: #b4862b;
+  color: #151515;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.sell-faq-phone {
+  display: inline-block;
+  margin-top: 15px;
+  color: #d8c18e;
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.sell-faq-content .sell-section-heading { margin-bottom: 22px; }
+.sell-faq-content .sell-section-heading h2 { font-size: clamp(29px, 3.2vw, 40px); }
+
+.sell-faq-list {
+  display: grid;
+  gap: 8px;
+}
+
+.sell-faq-list h3 {
+  margin: 16px 0 4px;
+  color: #8c6d34;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .11em;
+  text-transform: uppercase;
+}
+
+.sell-faq-question {
+  display: flex;
+  width: 100%;
+  min-height: 50px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 15px;
+  border: 1px solid #e9e5dc;
+  border-radius: 10px;
+  background: #f6f5f1;
+  color: #191919;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.5;
+  text-align: left;
+  transition: border-color .18s ease, background-color .18s ease, transform .18s ease;
+}
+
+.sell-faq-question:hover { border-color: #b4862b; background: #fff; transform: translateY(-1px); }
+.sell-faq-question:focus-visible { outline: 3px solid rgba(180, 134, 43, .42); outline-offset: 2px; }
+.sell-faq-question span { flex: 0 0 auto; color: #9b7427; font-size: 20px; font-weight: 400; }
+
+.sell-faq-answer[hidden] { display: none; }
+
+.sell-faq-dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: min(560px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  margin: 0;
+  overflow-y: auto;
+  transform: translate(-50%, -50%);
+  padding: clamp(24px, 5vw, 40px);
+  border: 1px solid #e5dfd2;
+  border-radius: 18px;
+  background: #fbfaf7;
+  color: #171717;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, .28);
+}
+
+.sell-faq-dialog::backdrop { background: rgba(15, 17, 20, .68); }
+
+.sell-faq-dialog-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 22px;
+}
+
+.sell-faq-dialog-top .eyebrow { margin: 0; color: #8c6d34; }
+.sell-faq-dialog-top .eyebrow-line { background: #b4862b; }
+
+.sell-faq-dialog-top button {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 1px solid #e5dfd2;
+  border-radius: 50%;
+  background: #fff;
+  color: #171717;
+  cursor: pointer;
+  font-size: 24px;
+  line-height: 1;
+}
+
+.sell-faq-dialog h2 {
+  margin: 0 0 14px;
+  color: #171717;
+  font-size: clamp(22px, 4vw, 30px);
+  line-height: 1.25;
+}
+
+.sell-faq-dialog > p:not(.eyebrow) {
+  max-width: 760px;
+  margin: 0;
+  color: #66645f;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.sell-faq-dialog-done {
+  margin-top: 26px;
+  padding: 11px 20px;
+  border: 1px solid #171717;
+  border-radius: 8px;
+  background: #171717;
+  color: #fff;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.sell-contact {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: clamp(26px, 3.4vw, 42px) clamp(24px, 4.8vw, 48px);
+  border-radius: 16px;
+  background: linear-gradient(145deg, #111315 0%, #25231f 100%);
+  box-shadow: 0 18px 48px rgba(15, 17, 20, .14);
+}
+
+.sell-contact h2 { color: #fff; }
+.sell-contact p { color: rgba(255, 255, 255, .9); }
+.sell-contact .eyebrow { color: #f4f1eb; }
+.sell-contact .eyebrow-line { background: #b4862b; }
+.sell-contact .button { border-color: #b4862b; background: #b4862b; color: #151515; }
+.sell-contact .button:hover { border-color: #c69e4d; background: #c69e4d; }
+
+.sell-page + .site-footer { margin-top: 72px; }
+
+@media (max-width: 760px) {
+  .sell-page { padding-top: 74px; }
+  .sell-hero { grid-template-columns: 1fr; gap: 28px; padding-bottom: 54px; }
+  .sell-steps { grid-template-columns: 1fr; }
+  .sell-faq-layout { grid-template-columns: 1fr; }
+  .sell-faq-contact { position: static; order: 2; }
+  .sell-contact { padding: 26px 22px; }
+  .sell-process, .sell-faq { padding-top: 44px; padding-bottom: 52px; }
+  .sell-contact { align-items: flex-start; flex-direction: column; }
+}
+
 .skeleton-line {
   display: block;
   height: 12px;

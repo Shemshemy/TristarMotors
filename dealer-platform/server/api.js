@@ -14,6 +14,15 @@ const UPLOAD_CATEGORIES = new Set(["front", "side", "rear", "interior", "other"]
 const LEGACY_VEHICLE_SLUGS = new Map([
   ["mercedes-benz-e250-avantgarde", "mercedes-benz-e250"],
 ]);
+const SELL_FAQ_ITEMS = [
+  ["Do I have to leave my car at your yard while you sell it?", "No. Tristar Motors operates as a consignment brokerage, not a storage yard. Bring your Mercedes-Benz to our Upperhill office on Masaba Road for a complimentary professional photo and walkaround video shoot, then drive it home the same day. Keep using your vehicle while we market it to qualified buyers."],
+  ["How much does it cost to list my Mercedes with Tristar Motors?", "Listing, photography, and walkaround video production at our Nairobi office are free. We earn an agreed brokerage commission only after we match you with a buyer and the sale is completed."],
+  ["How do viewings and test drives work if I keep my car?", "We screen and vet inquiries first. When a serious cash or bank-finance buyer is ready, we schedule an appointment at a mutually convenient time and location, typically our Upperhill office."],
+  ["Who handles vehicle inspection and mechanical verification?", "The owner and prospective buyer coordinate an independent pre-purchase inspection at their preferred Mercedes-Benz specialist garage in Nairobi. Tristar facilitates transparent introductions and documentation verification between both parties."],
+  ["Can I buy a car through bank or SACCO asset financing?", "Many consignment vehicles may qualify for bank or SACCO asset financing in Kenya, depending on the vehicle’s year of manufacture and your lender’s terms. Contact us on WhatsApp from any listing to confirm financing eligibility and logbook status."],
+  ["How do I book a viewing or request more details on a car?", "Use the WhatsApp button on any vehicle listing at tristarmotors.co.ke or call +254 734 490 475 to verify current availability, ask questions, or schedule an in-person viewing in Upperhill, Nairobi."],
+  ["Where is Tristar Motors located?", "Our brokerage office is at La Colline Gardens, Masaba Road, Upperhill, Nairobi, near Carrefour Mega. Viewings are by appointment so we can coordinate directly with the vehicle owner."],
+];
 const STATIC_CONTENT_TYPES = new Map([
   [".css", "text/css; charset=utf-8"],
   [".html", "text/html; charset=utf-8"],
@@ -32,14 +41,14 @@ const STATIC_CONTENT_TYPES = new Map([
   [".woff2", "font/woff2"],
 ]);
 const allowedFields = new Set([
-  "id", "year", "make", "model", "trim", "body", "price", "mileage", "transmission",
+  "id", "slug", "year", "make", "model", "trim", "body", "price", "mileage", "transmission",
   "engine", "fuel", "vin", "status", "badges", "image", "gallery", "galleryByCategory", "frames", "frameBase",
   "class", "type", "chassis", "drivetrain", "power", "acceleration", "color", "interior",
   "condition", "description", "features", "badge", "inspectionPoints", "mainImageManual",
 ]);
 
 const PUBLIC_CAR_FIELDS = new Set([
-  "id", "year", "make", "model", "trim", "body", "price", "mileage", "transmission",
+  "id", "slug", "year", "make", "model", "trim", "body", "price", "mileage", "transmission",
   "engine", "fuel", "status", "badges", "image", "gallery", "galleryByCategory", "frames", "frameBase",
   "class", "type", "chassis", "drivetrain", "power", "acceleration", "color", "interior",
   "condition", "description", "features", "badge", "inspectionPoints",
@@ -142,11 +151,13 @@ async function readJson(request, maxBodyBytes = MAX_BODY_BYTES) {
   }
 }
 
-async function uniqueVehicleId(inventory, baseId) {
-  let candidate = baseId;
+async function uniqueVehicleSlug(inventory, baseSlug) {
+  const cars = await inventory.list();
+  const slugs = new Set(cars.map((car) => car.slug || car.id));
+  let candidate = baseSlug;
   let suffix = 2;
-  while (await inventory.get(candidate)) {
-    candidate = `${baseId}-${suffix}`;
+  while (slugs.has(candidate)) {
+    candidate = `${baseSlug}-${suffix}`;
     suffix += 1;
   }
   return candidate;
@@ -158,6 +169,7 @@ function validateCar(value, id, { allowMissingYear = false } = {}) {
   }
   const car = { ...value, id, status: value.status || "In Stock" };
   if (!INVENTORY_STATUSES.includes(car.status)) return "Status must be In Stock, Pending, or Sold";
+  if (car.slug !== undefined && (typeof car.slug !== "string" || !/^[a-z0-9][a-z0-9-]*$/.test(car.slug))) return "Vehicle slug must use lowercase letters, numbers, and hyphens";
   if (car.mainImageManual !== undefined && typeof car.mainImageManual !== "boolean") return "mainImageManual must be a boolean";
   const year = Number(car.year);
   if (!(allowMissingYear && car.year == null) && (!Number.isInteger(year) || year < 1886 || year > 2035)) return "Year must be between 1886 and 2035";
@@ -304,13 +316,23 @@ export function createInventoryApi(inventory, {
   const vehiclePage = async (request, response, car, origin, nonce) => {
     const title = `${car.year} ${car.make} ${car.model}${car.trim ? ` ${car.trim}` : ""} for Sale in Nairobi | Tristar Motors`;
     const description = `${car.year} ${car.make} ${car.model} for sale in Nairobi. ${car.price == null || Number(car.price) === 0 ? "Ask for price." : `KSh ${Number(car.price).toLocaleString("en-KE")}.`} ${Number(car.mileage) === 0 ? "Inquire about mileage." : `${Number(car.mileage).toLocaleString("en-KE")} km.`} ${car.status === "In Stock" ? "Available" : String(car.status)}. Contact Tristar Motors to arrange a viewing.`;
-    const canonical = `${origin}/cars/${encodeURIComponent(car.id)}`;
-    const item = {
-      "@context": "https://schema.org", "@type": "Vehicle", name: `${car.year} ${car.make} ${car.model}${car.trim ? ` ${car.trim}` : ""}`,
-      brand: { "@type": "Brand", name: car.make }, model: car.model, vehicleModelDate: String(car.year), bodyType: car.body || car.type,
-      ...(Number(car.mileage) > 0 ? { mileageFromOdometer: { "@type": "QuantitativeValue", value: Number(car.mileage), unitCode: "KMT" } } : {}), image: [mainCarImage(car), ...(car.gallery || [])].filter(Boolean).map((image) => new URL(image, origin).href),
-      description: car.description || description, offers: { "@type": "Offer", url: canonical, ...(Number(car.price) > 0 ? { price: Number(car.price), priceCurrency: "KES" } : {}), availability: car.status === "In Stock" ? "https://schema.org/InStock" : car.status === "Sold" ? "https://schema.org/SoldOut" : "https://schema.org/LimitedAvailability", itemCondition: "https://schema.org/UsedCondition", seller: { "@type": "AutoDealer", name: "Tristar Motors", telephone: "+254734490475", address: { "@type": "PostalAddress", streetAddress: "La Colline Garden, Masaba Road, Upper Hill", addressLocality: "Nairobi", addressCountry: "KE" }, hasMap: "https://maps.app.goo.gl/BL8tkatuVavFeiKg6" } },
+    const canonical = `${origin}/cars/${encodeURIComponent(car.slug || car.id)}`;
+    const dealerId = `${origin}/#dealer`;
+    const carSchema = {
+      "@type": ["Car", "Product"], "@id": `${canonical}#vehicle`, name: `${car.year} ${car.make} ${car.model}${car.trim ? ` ${car.trim}` : ""}`,
+      sku: car.id, brand: { "@type": "Brand", name: car.make }, model: car.model, vehicleModelDate: String(car.year), bodyType: car.body || car.type,
+      ...(car.fuel ? { fuelType: car.fuel } : {}), ...(car.transmission ? { vehicleTransmission: car.transmission } : {}),
+      ...(Number(car.mileage) > 0 ? { mileageFromOdometer: { "@type": "QuantitativeValue", value: Number(car.mileage), unitCode: "KMT" } } : {}),
+      image: [mainCarImage(car), ...(car.gallery || [])].filter(Boolean).map((image) => new URL(image, origin).href),
+      description: car.description || description,
+      offers: { "@type": "Offer", url: canonical, ...(Number(car.price) > 0 ? { price: Number(car.price), priceCurrency: "KES" } : {}), availability: car.status === "In Stock" ? "https://schema.org/InStock" : car.status === "Sold" ? "https://schema.org/SoldOut" : "https://schema.org/LimitedAvailability", itemCondition: "https://schema.org/UsedCondition", seller: { "@id": dealerId } },
     };
+    const dealerSchema = {
+      "@type": "AutoDealer", "@id": dealerId, name: "Tristar Motors", url: origin,
+      telephone: "+254734490475", address: { "@type": "PostalAddress", streetAddress: "La Colline Garden, Masaba Road, Upper Hill", addressLocality: "Nairobi", addressCountry: "KE" },
+      hasMap: "https://maps.app.goo.gl/BL8tkatuVavFeiKg6",
+    };
+    const item = { "@context": "https://schema.org", "@graph": [carSchema, dealerSchema] };
     const htmlPath = staticFilePath(staticDirectory, "/vehicle.html");
     const template = await readFile(htmlPath, "utf8");
     const seo = `<link rel="canonical" href="${esc(canonical)}"><meta name="description" content="${esc(description)}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${esc(canonical)}"><meta property="og:image" content="${esc(new URL(mainCarImage(car), origin).href)}"><meta property="og:type" content="product"><script nonce="${nonce}" type="application/ld+json">${jsonForHtml(item)}</script>`;
@@ -350,6 +372,28 @@ export function createInventoryApi(inventory, {
     response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff" });
     response.end(request.method === "HEAD" ? undefined : html);
   };
+  const sellYourCarPage = async (request, response, origin, nonce) => {
+    const htmlPath = staticFilePath(staticDirectory, "/sell-your-car.html");
+    let html = await readFile(htmlPath, "utf8");
+    const canonical = `${origin}/sell-your-car`;
+    const title = "Sell Your Mercedes-Benz on Consignment | Tristar Motors Nairobi";
+    const description = "Consign your Mercedes-Benz with Tristar Motors in Nairobi. No yard storage fees, a free Upper Hill video shoot, and keep driving your car while we market it.";
+    const faqSchema = {
+      "@context": "https://schema.org", "@type": "FAQPage",
+      mainEntity: SELL_FAQ_ITEMS.map(([question, answer]) => ({
+        "@type": "Question", name: question,
+        acceptedAnswer: { "@type": "Answer", text: answer },
+      })),
+    };
+    const seo = `<link rel="canonical" href="${esc(canonical)}"><meta name="description" content="${esc(description)}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${esc(canonical)}"><meta property="og:type" content="website"><script nonce="${nonce}" type="application/ld+json">${jsonForHtml(faqSchema)}</script>`;
+    html = html.replace(/<title>.*?<\/title>/i, `<title>${esc(title)}</title>`)
+      .replace(/<link rel="canonical" href="[^"]*">/i, "")
+      .replace(/<meta name="description"[^>]*>/i, "")
+      .replace(/<script>(\s*window\.dataLayer)/i, `<script nonce="${nonce}">$1`)
+      .replace("</head>", `${seo}</head>`);
+    response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff" });
+    response.end(request.method === "HEAD" ? undefined : html);
+  };
   const homePage = async (request, response, nonce) => {
     const filePath = staticFilePath(staticDirectory, "/index.html");
     let html = await readFile(filePath, "utf8");
@@ -373,7 +417,14 @@ export function createInventoryApi(inventory, {
       hasMap: "https://maps.app.goo.gl/BL8tkatuVavFeiKg6",
       areaServed: { "@type": "City", name: "Nairobi" },
     };
-    const homepageSeo = `<meta property="og:url" content="${esc(canonical)}"><script nonce="${nonce}" type="application/ld+json">${jsonForHtml(dealership)}</script>`;
+    const faqSchema = {
+      "@context": "https://schema.org", "@type": "FAQPage",
+      mainEntity: SELL_FAQ_ITEMS.map(([question, answer]) => ({
+        "@type": "Question", name: question,
+        acceptedAnswer: { "@type": "Answer", text: answer },
+      })),
+    };
+    const homepageSeo = `<meta property="og:url" content="${esc(canonical)}"><script nonce="${nonce}" type="application/ld+json">${jsonForHtml(dealership)}</script><script nonce="${nonce}" type="application/ld+json">${jsonForHtml(faqSchema)}</script>`;
     html = html.replace(/<link rel="canonical" href="[^"]*">/i, `<link rel="canonical" href="${esc(canonical)}">`)
       .replace(/<script>(\s*window\.dataLayer)/i, `<script nonce="${nonce}">$1`)
       .replace(/<meta name="description" content="[^"]*">/i, `<meta name="description" content="${esc(description)}">`)
@@ -381,7 +432,7 @@ export function createInventoryApi(inventory, {
     const cars = (await inventory.list()).filter((car) => car.make === "Mercedes-Benz" && hasDisplayablePrice(car));
     const content = cars.map((car) => {
       const title = `${car.year} ${car.make} ${car.model}${car.trim ? ` ${car.trim}` : ""}`;
-      const href = `/cars/${encodeURIComponent(car.id)}`;
+      const href = `/cars/${encodeURIComponent(car.slug || car.id)}`;
       return `<article><a href="${esc(href)}"><img src="${esc(mainCarImage(car))}" alt="${esc(`${title} exterior`)}" width="480" loading="lazy"><h3>${esc(title)}</h3></a><p>${car.price == null || Number(car.price) === 0 ? "Ask for price" : `KSh ${Number(car.price).toLocaleString("en-KE")}`} · ${Number(car.mileage) === 0 ? "Inquire about mileage" : `${Number(car.mileage).toLocaleString("en-KE")} km`} · ${esc(car.status === "In Stock" ? "Available" : car.status)}</p><p>${esc(car.description || "Contact Tristar Motors in Nairobi to arrange a viewing.")}</p></article>`;
     }).join("");
     const skeletons = Array.from({ length: 6 }, () => `<article class="car-card car-card--skeleton" aria-hidden="true"><div class="car-image-wrap"></div><div class="car-info"><div class="car-topline"><span class="skeleton-line skeleton-line--sm"></span><span class="skeleton-line skeleton-line--xs"></span></div><span class="skeleton-line skeleton-line--title"></span><div class="skeleton-specs"><span class="skeleton-line"></span><span class="skeleton-line"></span></div><div class="car-bottom"><span class="skeleton-line skeleton-line--price"></span><span class="skeleton-line skeleton-line--btn"></span></div></div></article>`).join("");
@@ -485,8 +536,8 @@ export function createInventoryApi(inventory, {
       }
       if (staticDirectory && (request.method === "GET" || request.method === "HEAD") && url.pathname === "/sitemap.xml") {
         const origin = siteOrigin(request);
-        const urls = (await inventory.list()).filter((car) => car.make === "Mercedes-Benz" && car.status === "In Stock" && hasDisplayablePrice(car) && !LEGACY_VEHICLE_SLUGS.has(car.id.toLowerCase())).map((car) => `<url><loc>${esc(origin)}/cars/${encodeURIComponent(car.id)}</loc></url>`).join("");
-        const xml = `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${esc(origin)}/</loc></url>${urls}</urlset>`;
+      const urls = (await inventory.list()).filter((car) => car.make === "Mercedes-Benz" && car.status === "In Stock" && hasDisplayablePrice(car) && !LEGACY_VEHICLE_SLUGS.has((car.slug || car.id).toLowerCase())).map((car) => `<url><loc>${esc(origin)}/cars/${encodeURIComponent(car.slug || car.id)}</loc></url>`).join("");
+        const xml = `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${esc(origin)}/</loc></url><url><loc>${esc(origin)}/sell-your-car</loc></url>${urls}</urlset>`;
         response.writeHead(200, { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=300" });
         response.end(request.method === "HEAD" ? undefined : xml);
         return;
@@ -498,6 +549,15 @@ export function createInventoryApi(inventory, {
           return;
         }
         await homePage(request, response, nonce);
+        return;
+      }
+      if (staticDirectory && (request.method === "GET" || request.method === "HEAD") && url.pathname === "/sell-your-car/") {
+        response.writeHead(308, { Location: `/sell-your-car${url.search}`, "Cache-Control": "public, max-age=86400" });
+        response.end();
+        return;
+      }
+      if (staticDirectory && (request.method === "GET" || request.method === "HEAD") && url.pathname === "/sell-your-car") {
+        await sellYourCarPage(request, response, siteOrigin(request), nonce);
         return;
       }
       const vehicleRoute = url.pathname.match(/^\/cars\/([^/]+)$/);
@@ -516,11 +576,12 @@ export function createInventoryApi(inventory, {
           response.end("Vehicle not found");
           return;
         }
-        const car = await inventory.get(id);
+        const car = await inventory.getBySlug(id) || await inventory.get(id);
         if (!car && id.toLowerCase().startsWith("instagram-")) {
           const redirectId = await inventory.findPublishedCarIdForMedia(id.slice("instagram-".length));
           if (redirectId && await inventory.get(redirectId)) {
-            response.writeHead(301, { Location: `/cars/${encodeURIComponent(redirectId)}`, "Cache-Control": "public, max-age=3600" });
+            const publishedCar = await inventory.get(redirectId);
+            response.writeHead(301, { Location: `/cars/${encodeURIComponent(publishedCar.slug || redirectId)}`, "Cache-Control": "public, max-age=3600" });
             response.end();
             return;
           }
@@ -636,8 +697,9 @@ export function createInventoryApi(inventory, {
         const draftModel = String(value.car?.model || "").trim();
         const draftYear = Number.isInteger(numericYear) && numericYear > 0 ? numericYear : null;
         if (draft.publishedCarId && await inventory.get(draft.publishedCarId)) { send(response, 409, { error: "This Instagram post already has a vehicle listing" }); return; }
-        const carId = await uniqueVehicleId(inventory, slugifyVehicleId({ make: draftMake, model: draftModel, year: draftYear }, `instagram-${mediaId.toLowerCase()}`));
-        const car = { ...value.car, id: carId, status: "In Stock", make: draftMake, model: draftModel, year: draftYear, price: value.car?.price == null ? 0 : Number(value.car.price), mileage: value.car?.mileage == null ? 0 : Number(value.car.mileage), description: String(value.car?.description || draft.caption || "").trim() };
+        const carId = `vehicle-${randomUUID()}`;
+        const carSlug = await uniqueVehicleSlug(inventory, slugifyVehicleId({ make: draftMake, model: draftModel, year: draftYear }, `mercedes-benz-${draftYear || "vehicle"}`));
+        const car = { ...value.car, id: carId, slug: carSlug, status: "In Stock", make: draftMake, model: draftModel, year: draftYear, price: value.car?.price == null ? 0 : Number(value.car.price), mileage: value.car?.mileage == null ? 0 : Number(value.car.mileage), description: String(value.car?.description || draft.caption || "").trim() };
         if (!Number.isFinite(Number(car.price)) || Number(car.price) < 0) { send(response, 400, { error: "Set a valid asking price before publishing this listing" }); return; }
         if (!Array.isArray(draft.imageUrls) || !draft.imageUrls.length) { send(response, 400, { error: "This post has no usable image; edit the listing manually before publishing" }); return; }
         const total = draft.imageUrls.length;
@@ -750,31 +812,25 @@ export function createInventoryApi(inventory, {
           send(response, 400, { error });
           return;
         }
-        const car = await inventory.save(body.id === id ? body : { ...body, id });
+        const previous = await inventory.get(id);
+        const car = await inventory.save({ ...body, id, slug: body.slug || previous?.slug || id });
         send(response, 200, car);
         return;
       }
       if (url.pathname === "/api/cars" && request.method === "POST") {
         const body = await readJson(request);
-        const id = String(body.id || "").trim();
-        if (!id || !/^[a-z0-9][a-z0-9-]*$/.test(id)) {
-          send(response, 400, { error: "Vehicle id must use lowercase letters, numbers, and hyphens" });
-          return;
-        }
-        if (id.startsWith("instagram-")) {
+        if (String(body.id || "").startsWith("instagram-")) {
           send(response, 400, { error: "Instagram drafts must be approved from the drafts queue before publishing" });
           return;
         }
-        if (await inventory.get(id)) {
-          send(response, 409, { error: "A vehicle with that id already exists" });
-          return;
-        }
+        const id = `vehicle-${randomUUID()}`;
         const error = validateCar(body, id);
         if (error) {
           send(response, 400, { error });
           return;
         }
-        send(response, 201, await inventory.save({ ...body, id }));
+        const slug = await uniqueVehicleSlug(inventory, slugifyVehicleId(body, "mercedes-benz-vehicle"));
+        send(response, 201, await inventory.save({ ...body, id, slug }));
         return;
       }
       if (itemMatch && request.method === "DELETE") {
