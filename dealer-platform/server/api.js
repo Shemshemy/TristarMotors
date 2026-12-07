@@ -62,6 +62,10 @@ function mainCarImage(car) {
   return car.image || car.galleryByCategory?.front?.[0] || car.gallery?.[0] || "";
 }
 
+function frontCarImage(car) {
+  return car.galleryByCategory?.front?.[0] || car.image || car.gallery?.[0] || "";
+}
+
 function hasDisplayablePrice(car) {
   return car.price == null || (Number.isFinite(Number(car.price)) && Number(car.price) >= 0);
 }
@@ -429,7 +433,19 @@ export function createInventoryApi(inventory, {
       .replace(/<script>(\s*window\.dataLayer)/i, `<script nonce="${nonce}">$1`)
       .replace(/<meta name="description" content="[^"]*">/i, `<meta name="description" content="${esc(description)}">`)
       .replace("</head>", `${homepageSeo}</head>`);
-    const cars = (await inventory.list()).filter((car) => car.make === "Mercedes-Benz" && hasDisplayablePrice(car));
+    const inventoryCars = await inventory.list();
+    const cars = inventoryCars.filter((car) => car.make === "Mercedes-Benz" && hasDisplayablePrice(car));
+    const heroCars = inventoryCars
+      .filter((car) => car.make === "Mercedes-Benz" && car.status === "In Stock" && frontCarImage(car))
+      .map((car) => ({ car, image: frontCarImage(car) }))
+      .sort((a, b) => String(a.car.slug || a.car.id).localeCompare(String(b.car.slug || b.car.id)));
+    const dateParts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Africa/Nairobi", year: "numeric", month: "2-digit", day: "2-digit",
+    }).formatToParts(new Date()).filter(({ type }) => type !== "literal").map(({ type, value }) => [type, value]));
+    const rotationDay = Math.floor(Date.UTC(Number(dateParts.year), Number(dateParts.month) - 1, Number(dateParts.day)) / 86_400_000);
+    const heroImage = heroCars.length ? heroCars[rotationDay % heroCars.length].image : "/images/cars/g350d_front.jpg";
+    html = html.replace('<div class="hero-photo" aria-hidden="true"><img src="/images/cars/g350d_front.jpg" alt=""></div>',
+      `<div class="hero-photo" aria-hidden="true"><img src="${esc(heroImage)}" alt="" fetchpriority="high"></div>`);
     const content = cars.map((car) => {
       const title = `${car.year} ${car.make} ${car.model}${car.trim ? ` ${car.trim}` : ""}`;
       const href = `/cars/${encodeURIComponent(car.slug || car.id)}`;
