@@ -11,9 +11,6 @@ const JSON_HEADERS = { "Content-Type": "application/json; charset=utf-8", "Cache
 const MAX_BODY_BYTES = 1024 * 1024;
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 const UPLOAD_CATEGORIES = new Set(["front", "side", "rear", "interior", "other"]);
-const LEGACY_VEHICLE_SLUGS = new Map([
-  ["mercedes-benz-e250-avantgarde", "mercedes-benz-e250"],
-]);
 const SELL_FAQ_ITEMS = [
   ['How do I book a viewing or request more details on a car?', 'Use WhatsApp on any vehicle listing or call +254 734 490 475. We can answer questions and arrange a viewing by appointment in Upperhill, Nairobi.'],
   ['Do I have to leave my car at your yard while you sell it?', 'No. Tristar Motors is a consignment brokerage, not a storage yard. Bring your Mercedes-Benz to our Upperhill office for complimentary photos and a walkaround video, then take it home and keep driving while we market it.'],
@@ -550,7 +547,7 @@ export function createInventoryApi(inventory, {
       }
       if (staticDirectory && (request.method === "GET" || request.method === "HEAD") && url.pathname === "/sitemap.xml") {
         const origin = siteOrigin(request);
-      const urls = (await inventory.list()).filter((car) => car.make === "Mercedes-Benz" && car.status === "In Stock" && hasDisplayablePrice(car) && !LEGACY_VEHICLE_SLUGS.has((car.slug || car.id).toLowerCase())).map((car) => `<url><loc>${esc(origin)}/cars/${encodeURIComponent(car.slug || car.id)}</loc></url>`).join("");
+      const urls = (await inventory.list()).filter((car) => car.make === "Mercedes-Benz" && car.status === "In Stock" && hasDisplayablePrice(car)).map((car) => `<url><loc>${esc(origin)}/cars/${encodeURIComponent(car.slug || car.id)}</loc></url>`).join("");
         const xml = `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${esc(origin)}/</loc></url><url><loc>${esc(origin)}/sell-your-car</loc></url>${urls}</urlset>`;
         response.writeHead(200, { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=300" });
         response.end(request.method === "HEAD" ? undefined : xml);
@@ -578,18 +575,6 @@ export function createInventoryApi(inventory, {
       if (staticDirectory && vehicleRoute && (request.method === "GET" || request.method === "HEAD")) {
         let id = "";
         try { id = decodeURIComponent(vehicleRoute[1]); } catch {}
-        const legacyTargetId = LEGACY_VEHICLE_SLUGS.get(id.toLowerCase());
-        if (legacyTargetId) {
-          const target = await inventory.get(legacyTargetId);
-          if (target?.make === "Mercedes-Benz" && target.status === "In Stock" && hasDisplayablePrice(target)) {
-            response.writeHead(301, { Location: `/cars/${encodeURIComponent(legacyTargetId)}`, "Cache-Control": "public, max-age=3600" });
-            response.end();
-            return;
-          }
-          response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" });
-          response.end("Vehicle not found");
-          return;
-        }
         const car = await inventory.getBySlug(id) || await inventory.get(id);
         if (!car && id.toLowerCase().startsWith("instagram-")) {
           const redirectId = await inventory.findPublishedCarIdForMedia(id.slice("instagram-".length));
