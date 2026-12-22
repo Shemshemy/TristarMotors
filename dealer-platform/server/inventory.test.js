@@ -527,13 +527,13 @@ test("publishes a reviewed Instagram draft only after approval and copies its im
     });
     assert.equal(response.status, 201);
     const result = await response.json();
-    assert.equal(result.car.id, expectedCarId);
+    assert.equal(result.car.slug, expectedCarId);
     assert.equal(result.car.status, "In Stock");
     assert.match(result.car.image, /^https:\/\/images\.example\.test\/cars\/instagram-/);
-    assert.equal(database.get(expectedCarId).status, "In Stock");
+    assert.equal(database.getBySlug(expectedCarId).status, "In Stock");
     assert.deepEqual(await (await adminFetch("/api/instagram/drafts")).json(), []);
     assert.ok([...uploadedObjects.keys()].some((key) => key.startsWith("cars/instagram-")));
-    assert.equal(await database.findPublishedCarIdForMedia(mediaId), expectedCarId);
+    assert.equal(await database.findPublishedCarIdForMedia(mediaId), result.car.id);
   } finally {
     globalThis.fetch = realFetch;
   }
@@ -563,7 +563,7 @@ test("rejects untrusted Instagram draft images and prioritizes available cars in
   }
 
   const cars = await (await fetch(`${baseUrl}/api/cars`)).json();
-  const positions = Object.fromEntries(cars.map((car, index) => [car.id, index]));
+  const positions = Object.fromEntries(cars.map((car, index) => [car.model, index]));
   assert.ok(positions["available-low-price"] < positions["sold-high-price"]);
   assert.ok(positions["available-low-price"] < positions["pending-mid-price"]);
 
@@ -573,6 +573,14 @@ test("rejects untrusted Instagram draft images and prioritizes available cars in
     body: JSON.stringify({ id: "instagram-unapproved-draft", year: 2024, make: "Mercedes-Benz", model: "C200", mileage: 0 }),
   });
   assert.equal(directDraftPost.status, 400);
+
+  const backroomCar = await adminFetch("/api/cars", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id: "bmw-x5-2019", year: 2019, make: "BMW", model: "X5", body: "SUV", status: "In Stock", price: 7_200_000, mileage: 45_000 }),
+  });
+  assert.equal(backroomCar.status, 201);
+  assert.equal((await backroomCar.json()).make, "BMW");
 
   database.db.prepare("INSERT INTO inventory VALUES(?,?,?)").run(
     "instagram-legacy_post_99",

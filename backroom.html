@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f1114">
+  <meta name="msvalidate.01" content="69027CE72AC7DA1CE82DD29CBDED0D02">
+  <meta name="description" content="Explore select non-Mercedes vehicles in the Tristar Motors Private Backroom in Nairobi.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Tristar Motors">
+  <meta property="og:title" content="Other Brands · Private Backroom | Tristar Motors Nairobi">
+  <meta property="og:description" content="Explore select non-Mercedes vehicles in the Tristar Motors Private Backroom in Nairobi.">
+  <meta property="og:image" content="https://tristarmotors.co.ke/images/cars/g350d_front.jpg">
+  <link rel="canonical" href="https://tristarmotors.co.ke/backroom">
+  <title>Other Brands · Private Backroom | Tristar Motors Nairobi</title>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+  </script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-M4L35RHH"></script>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="alternate icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/site.css">
+</head>
+<body class="backroom-page">
+  <div id="app" hidden></div>
+  <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
+
+  <header class="site-header" id="top">
+    <a class="brand" href="/" aria-label="Tristar Motors Home">
+      <img class="brand-logo-black" src="/Logos/tristar-black.png" alt="Tristar Motors" width="170" height="61">
+      <img class="brand-logo-white" src="/Logos/tristar-white.png" alt="" aria-hidden="true" width="170" height="61">
+    </a>
+
+    <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open menu" aria-expanded="false">
+      <span></span>
+      <span></span>
+    </button>
+
+    <nav class="main-nav" id="main-nav" aria-label="Main navigation">
+      <a href="/#inventory">The Collection</a>
+      <a class="active" href="/backroom">Other Brands</a>
+      <a href="/#body-style-filters">Body Styles</a>
+      <a href="/#experience">The Experience</a>
+      <a href="/sell-your-car">Sell Your Car</a>
+      <a href="/#contact">Viewing Office</a>
+    </nav>
+
+    <div class="header-actions">
+      <button class="icon-button saved-link" type="button" aria-label="Show saved vehicles">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.8c0 5.1-8.8 10-8.8 10s-8.8-4.9-8.8-10A4.7 4.7 0 0 1 12 6.4a4.7 4.7 0 0 1 8.8 2.4Z"/></svg>
+        <span class="saved-count">0</span>
+      </button>
+      <a class="button button-dark button-small button-header-cta" href="/#contact">
+        <span>Visit Viewing Office</span>
+        <span aria-hidden="true">↗</span>
+      </a>
+    </div>
+  </header>
+
+  <main>
+    <section class="inventory-section section-shell" id="inventory">
+      <div class="section-head-split">
+        <div>
+          <span class="eyebrow">Private Backroom · Other Marques</span>
+          <h2>Select <em>Other Brands</em></h2>
+        </div>
+        <div id="saved-indicator" class="saved-filter-badge" hidden></div>
+      </div>
+
+      <div class="class-filter-bar" id="backroom-make-pills" role="group" aria-label="Filter by car brand">
+        <button class="class-chip active" type="button" data-make="all" aria-pressed="true">All Brands <span class="class-chip-count" id="count-all-backroom">0</span></button>
+      </div>
+
+      <div class="inventory-toolbar">
+        <div class="inventory-left">
+          <div class="result-count">
+            <strong id="result-count">00</strong> vehicles in backroom
+          </div>
+        </div>
+
+        <div class="quick-type-filters" id="body-style-filters" role="group" aria-label="Quick filter by body style">
+          <button class="quick-type-chip" data-type="SUV" type="button" aria-pressed="false"><img src="/images/body-types/suv.webp" alt="" aria-hidden="true">SUV <span class="quick-type-count" data-type-count="SUV">0</span></button>
+          <button class="quick-type-chip" data-type="Sedan" type="button" aria-pressed="false"><img src="/images/body-types/sedan.webp" alt="" aria-hidden="true">Sedan <span class="quick-type-count" data-type-count="Sedan">0</span></button>
+          <button class="quick-type-chip" data-type="Coupe" type="button" aria-pressed="false"><img src="/images/body-types/coupe.webp" alt="" aria-hidden="true">Coupe <span class="quick-type-count" data-type-count="Coupe">0</span></button>
+          <button class="quick-type-chip" data-type="Wagon" type="button" aria-pressed="false"><img src="/images/body-types/wagon.webp" alt="" aria-hidden="true">Wagon <span class="quick-type-count" data-type-count="Wagon">0</span></button>
+        </div>
+
+        <div class="inventory-right">
+          <div class="sort-wrap">
+            <label for="sort-select">Sort:</label>
+            <select class="sort-select" id="sort-select" aria-label="Sort vehicles">
+              <option value="featured">Featured first</option>
+              <option value="price-asc">Price: Low to High</option>
+              <option value="price-desc">Price: High to Low</option>
+              <option value="year-desc">Newest Year</option>
+              <option value="mileage-asc">Lowest Mileage</option>
+            </select>
+          </div>
+          <div class="inventory-filter-form" role="group" aria-label="Filter vehicles">
+            <div class="price-filter-bar" aria-label="Price range filter">
+              <div class="price-range-values">
+                <strong id="min-price-label">KSh 0</strong>
+                <strong id="max-price-label">KSh 20M</strong>
+              </div>
+              <div class="price-range-control">
+                <span class="price-range-label">PRICE</span>
+                <div class="price-range-slider" id="price-range-slider">
+                  <div class="price-range-track"></div>
+                  <div class="price-range-fill" id="price-range-fill"></div>
+                  <input id="min-price-filter" type="range" min="0" max="20000000" step="250000" value="0" aria-label="Minimum price">
+                  <input id="max-price-filter" type="range" min="0" max="20000000" step="250000" value="20000000" aria-label="Maximum price">
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="car-grid" id="car-grid" aria-live="polite"></div>
+
+      <div class="empty-state" id="empty-state" hidden>
+        <h3>No backroom vehicles match those criteria</h3>
+        <p>Try broadening your filters, or browse our main Mercedes-Benz collection.</p>
+        <button class="button button-dark" id="clear-filters" type="button">Reset all filters</button>
+      </div>
+
+      <nav class="inventory-pagination" id="inventory-pagination" aria-label="Backroom listing pages" hidden></nav>
+
+      <div class="collection-more">
+        <span>Looking for our specialist Mercedes-Benz collection?</span>
+        <a class="button button-outline" href="/">
+          <span>Browse Mercedes-Benz Inventory</span>
+          <span aria-hidden="true">→</span>
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-main">
+      <div class="footer-brand">
+        <a class="brand" href="/">
+          <img src="/Logos/tristar-white.png" alt="Tristar Motors" width="170" height="61">
+        </a>
+        <p>Good cars, clear prices, and help from our team.</p>
+      </div>
+      <div class="footer-column">
+        <span class="footer-label">The Collection</span>
+        <a href="/#inventory">Mercedes-Benz Collection</a>
+        <a href="/backroom">Other Brands</a>
+        <a href="/#experience">The Tristar Experience</a>
+      </div>
+      <div class="footer-column">
+        <span class="footer-label">Connect</span>
+        <a href="tel:+254734490475">+254 734 490 475</a>
+        <a href="https://wa.me/254734490475" target="_blank" rel="noopener">Message us</a>
+        <a href="mailto:sales@tristarmotors.co.ke">sales@tristarmotors.co.ke</a>
+        <a href="https://maps.app.goo.gl/BL8tkatuVavFeiKg6" target="_blank" rel="noopener">Tristar Motors current location ↗</a>
+      </div>
+      <div class="footer-newsletter">
+        <span class="footer-label">The Tristar Journal</span>
+        <p>Get an email when new cars arrive.</p>
+        <form class="footer-form" id="newsletter-form">
+          <label class="visually-hidden" for="newsletter-email">Your email address</label>
+          <input id="newsletter-email" type="email" placeholder="Enter your email address" required>
+          <button type="submit" aria-label="Subscribe to Journal">→</button>
+        </form>
+        <span id="newsletter-message" class="newsletter-message" aria-live="polite"></span>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 Tristar Motors Limited. All rights reserved.</span>
+      <span>Based in Nairobi.</span>
+      <a href="#top">Back to top ↑</a>
+    </div>
+  </footer>
+
+  <div class="floating-actions">
+    <a class="floating-wa" href="https://wa.me/254734490475?text=Hello%20Tristar%20Motors,%20I%20am%20browsing%20your%20Private%20Backroom%20and%20have%20an%20inquiry" target="_blank" rel="noopener" aria-label="Quick WhatsApp Chat">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 11.7a8.2 8.2 0 0 1-12.1 7.2L3 20l1.2-4.9a8.2 8.2 0 1 1 16-3.4Z"/><path d="M8.2 8.1c.3-.6.7-.6 1-.6h.5c.2 0 .4.1.5.4l.7 1.7c.1.2.1.4-.1.6l-.5.6c-.2.2-.2.4 0 .6.4.7 1.1 1.4 1.8 1.8.2.1.4.1.6-.1l.7-.8c.2-.2.4-.2.6-.1l1.6.8c.3.1.4.3.4.5 0 .3-.2 1.2-.8 1.6-.6.5-1.3.7-2.1.5-1-.2-2.3-.8-3.6-2-1.1-1-1.9-2.3-2.1-3.2-.3-.9 0-1.8.8-2.3Z"/></svg>
+    </a>
+    <button class="scroll-top" id="scroll-top" type="button" aria-label="Back to top">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>
+    </button>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/site.js"></script>
+</body>
+</html>

@@ -36,20 +36,29 @@ async function loadVehicles() {
     }
   }
   inventoryUnavailable = false;
+  const isBackroomPage = document.body?.classList.contains("backroom-page");
+  const isHomeGrid = Boolean(document.querySelector("#car-grid"));
   vehicles = cars
-    .filter((car) => car.make === "Mercedes-Benz" && (car.price == null || (Number.isFinite(Number(car.price)) && Number(car.price) >= 0)))
+    .filter((car) => {
+      if (car.price != null && (!Number.isFinite(Number(car.price)) || Number(car.price) < 0)) return false;
+      if (isBackroomPage) return car.make && car.make !== "Mercedes-Benz";
+      if (isHomeGrid) return car.make === "Mercedes-Benz";
+      return true;
+    })
     .map((car) => {
       const gallery = orderVehicleGallery(car);
+      const makeName = car.make || "Mercedes-Benz";
       return {
         ...car,
-        class: car.class || car.model,
+        make: makeName,
+        class: car.class || (makeName === "Mercedes-Benz" ? car.model : makeName),
         type: car.type || car.body || "Sedan",
         mileageValue: Number(car.mileage) || 0,
         mileage: Number(car.mileage) === 0 ? "Inquire about mileage" : `${new Intl.NumberFormat("en-US").format(Number(car.mileage))} km`,
         image: gallery[0] || car.image || "/images/cars/g350d_front.jpg",
         gallery,
         badge: car.status === "In Stock" ? (car.badge || car.badges?.[0] || "Available") : car.status,
-        chassis: car.chassis || car.class || "Mercedes-Benz",
+        chassis: car.chassis || car.class || makeName,
         features: Array.isArray(car.features) ? car.features : [],
       };
     });
@@ -89,7 +98,7 @@ function orderVehicleGallery(car) {
 
 // Helper: Money Formatter
 const money = (amount) => amount == null || Number(amount) === 0 ? "Ask for price" : `KSh ${new Intl.NumberFormat("en-KE").format(Number(amount))}`;
-const escapeHTML = (value="") => String(value).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","\'":"&#39;"}[ch]));
+const escapeHTML = (value = "") => String(value).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "\'": "&#39;" }[ch]));
 
 // Helper: Direct WhatsApp Link Generator for Kenyan Dealer
 function getWhatsAppUrl(text) {
@@ -265,7 +274,7 @@ function renderVehicles() {
   // Render Product Cards
   grid.innerHTML = pageResults.map((car, index) => {
     const isSaved = savedVehicles.has(car.id);
-    const waText = `Hello Tristar Motors, I am interested in purchasing the ${car.year} Mercedes-Benz ${car.model} (Cash Price: ${money(car.price)}). Is it available to view at your Nairobi viewing office?`;
+    const waText = `Hello Tristar Motors, I am interested in purchasing the ${car.year} ${car.make} ${car.model} (Cash Price: ${money(car.price)}). Is it available to view at your Nairobi viewing office?`;
     const waUrl = getWhatsAppUrl(waText);
 
     return `
@@ -280,7 +289,7 @@ function renderVehicles() {
         </button>
         <div class="car-info">
           <div class="car-topline">
-            <span class="car-make">${escapeHTML(car.class)} · ${escapeHTML(car.type)}</span>
+            <span class="car-make">${escapeHTML(car.make === "Mercedes-Benz" ? car.class : car.make)} · ${escapeHTML(car.type)}</span>
             <span class="car-year">${escapeHTML(car.year)}</span>
           </div>
           <h3 class="car-title">
@@ -450,6 +459,58 @@ function setupHome() {
       renderVehicles();
     });
   });
+
+  // Backroom Make Pills (curated brands + any additional non-Mercedes makes in inventory)
+  const backroomMakePills = document.querySelector("#backroom-make-pills");
+  if (backroomMakePills) {
+    const BACKROOM_MAKE_LOGOS = {
+      bmw: "https://img.icons8.com/ios-filled/32/bmw.png",
+      porsche: "https://cdn.simpleicons.org/porsche",
+      toyota: "https://img.icons8.com/ios-filled/32/toyota.png",
+      audi: "https://img.icons8.com/ios-filled/32/audi.png",
+      volkswagen: "https://img.icons8.com/ios-filled/32/volkswagen.png",
+      vw: "https://img.icons8.com/ios-filled/32/volkswagen.png",
+      volvo: "https://img.icons8.com/ios-filled/32/volvo.png",
+      subaru: "https://img.icons8.com/ios-filled/32/subaru.png",
+      honda: "https://img.icons8.com/ios-filled/32/honda.png",
+      jeep: "https://img.icons8.com/ios-filled/32/jeep.png",
+    };
+    const BACKROOM_INLINE_SVGS = {
+      "land rover": `<svg class="pill-brand-logo" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="10" ry="6" fill="none" stroke="currentColor" stroke-width="1.8"/><text x="12" y="14.2" text-anchor="middle" font-size="6.2" font-weight="700" fill="currentColor">LR</text></svg>`,
+      lexus: `<svg class="pill-brand-logo" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="10" ry="7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9.5 7.5 8 15.5h7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    };
+    const defaultBrands = ["BMW", "Land Rover", "Porsche", "Lexus", "Toyota", "Audi", "Volkswagen", "Volvo"];
+    const inventoryMakes = vehicles.map((car) => car.make).filter(Boolean);
+    const makes = [...new Set([...defaultBrands, ...inventoryMakes])];
+    backroomMakePills.innerHTML = [
+      `<button class="class-chip active" type="button" data-make="all" aria-pressed="true">All Brands <span class="class-chip-count" id="count-all-backroom">${vehicles.length}</span></button>`,
+      ...makes.map((make) => {
+        const count = vehicles.filter((car) => car.make.toLowerCase() === make.toLowerCase()).length;
+        const key = make.toLowerCase();
+        const logoUrl = BACKROOM_MAKE_LOGOS[key];
+        const logoHtml = logoUrl
+          ? `<img class="pill-brand-logo" src="${logoUrl}" alt="" width="16" height="16" loading="lazy">`
+          : (BACKROOM_INLINE_SVGS[key] || "");
+        return `<button class="class-chip" type="button" data-make="${escapeHTML(make)}" aria-pressed="false">${logoHtml}<span>${escapeHTML(make)}</span> <span class="class-chip-count">${count}</span></button>`;
+      }),
+    ].join("");
+    backroomMakePills.querySelectorAll(".pill-brand-logo").forEach((img) => {
+      img.addEventListener("error", () => img.remove(), { once: true });
+    });
+    backroomMakePills.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-make]");
+      if (!button) return;
+      activeMake = button.dataset.make || "all";
+      savedOnly = false;
+      currentPage = 1;
+      backroomMakePills.querySelectorAll("[data-make]").forEach((pill) => {
+        const active = pill === button;
+        pill.classList.toggle("active", active);
+        pill.setAttribute("aria-pressed", String(active));
+      });
+      renderVehicles();
+    });
+  }
 
   // Marque Chips
   document.querySelectorAll(".brand-chip").forEach((chip) => {
@@ -677,17 +738,17 @@ function setupVehiclePage() {
   };
 
   // Header & Title
-  setText("detail-title", `${car.year} Mercedes-Benz ${car.model}`);
+  setText("detail-title", `${car.year} ${car.make} ${car.model}`);
   setText("detail-eyebrow-make", car.make);
   setText("detail-type", car.type);
   setText("detail-badge", car.badge);
   setText("detail-status", car.status === "In Stock" ? "Available for viewing" : car.status);
   setText("detail-condition", car.condition || "Pre-owned");
   setText("detail-price", money(car.price));
-  setText("detail-description", car.description || "Pre-owned Mercedes-Benz available to view at our Nairobi viewing office. Get in touch to ask about this vehicle and the documents available.");
+  setText("detail-description", car.description || `Pre-owned ${car.make} available to view at our Nairobi viewing office. Get in touch to ask about this vehicle and the documents available.`);
 
   // Technical Specs
-  setText("detail-chassis", car.chassis || "Mercedes-Benz");
+  setText("detail-chassis", car.chassis || car.make);
   setText("detail-mileage", car.mileage);
   setText("detail-fuel", car.fuel);
   setText("detail-transmission", car.transmission);
@@ -799,7 +860,7 @@ function setupVehiclePage() {
   }
 
   // Direct WhatsApp & Phone CTAs for Cash Deal
-  const waMessage = `Hello Tristar Motors, I am asking about the ${car.year} Mercedes-Benz ${car.model}. Is it still available, and when can I view it?`;
+  const waMessage = `Hello Tristar Motors, I am asking about the ${car.year} ${car.make} ${car.model}. Is it still available, and when can I view it?`;
   const waUrl = getWhatsAppUrl(waMessage);
 
   const stickyWaBtn = document.getElementById("sticky-wa");
@@ -816,7 +877,7 @@ function setupVehiclePage() {
 
   const emailBtn = document.getElementById("detail-email");
   if (emailBtn) {
-    const subject = `Inquiry: ${car.year} Mercedes-Benz ${car.model}`;
+    const subject = `Inquiry: ${car.year} ${car.make} ${car.model}`;
     emailBtn.href = `mailto:${DEALER.email}?subject=${encodeURIComponent(subject)}`;
   }
 
@@ -847,12 +908,12 @@ function setupVehiclePage() {
       return bodyMatchA - bodyMatchB || priceDistanceA - priceDistanceB || Math.abs(Number(a.year) - Number(car.year)) - Math.abs(Number(b.year) - Number(car.year));
     }).slice(0, 3);
     relatedGrid.innerHTML = related.map((r) => {
-      const relatedWaText = `Hello Tristar Motors, I am interested in the ${r.year} Mercedes-Benz ${r.model}. Is it available to view?`;
+      const relatedWaText = `Hello Tristar Motors, I am interested in the ${r.year} ${r.make} ${r.model}. Is it available to view?`;
       const relatedWaUrl = getWhatsAppUrl(relatedWaText);
       return `
       <article class="car-card">
         <a class="car-image-wrap" href="/cars/${encodeURIComponent(r.slug || r.id)}">
-          <img class="car-image" src="${r.image}" alt="${r.year} Mercedes-Benz ${r.model} exterior" loading="lazy" draggable="false">
+          <img class="car-image" src="${r.image}" alt="${r.year} ${escapeHTML(r.make)} ${r.model} exterior" loading="lazy" draggable="false">
           <span class="car-badge">${r.badge}</span>
         </a>
         <div class="car-info">
@@ -997,7 +1058,7 @@ async function init() {
   // Prevent drag-to-desktop on dealership photos
   document.addEventListener("dragstart", (e) => {
     if (e.target.tagName === "IMG" &&
-        e.target.closest(".car-image-wrap, .detail-image-wrap, .detail-thumbnails")) {
+      e.target.closest(".car-image-wrap, .detail-image-wrap, .detail-thumbnails")) {
       e.preventDefault();
     }
   });

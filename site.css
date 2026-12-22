@@ -3707,3 +3707,23 @@ body:has(#vehicle-detail) em {
     animation: none;
   }
 }
+
+.pill-brand-logo {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.class-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.class-chip.active .pill-brand-logo,
+.pill.active .pill-brand-logo {
+  filter: invert(1);
+  opacity: 1;
+}

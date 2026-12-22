@@ -393,6 +393,28 @@ export function createInventoryApi(inventory, {
     response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff" });
     response.end(request.method === "HEAD" ? undefined : html);
   };
+  const backroomPage = async (request, response, nonce) => {
+    const filePath = staticFilePath(staticDirectory, "/backroom.html");
+    let html = await readFile(filePath, "utf8");
+    const origin = siteOrigin(request);
+    const canonical = `${origin}/backroom`;
+    html = html.replace(/<link rel="canonical" href="[^"]*">/i, `<link rel="canonical" href="${esc(canonical)}">`)
+      .replace(/<script>(\s*window\.dataLayer)/i, `<script nonce="${nonce}">$1`)
+      .replace("</head>", `<meta property="og:url" content="${esc(canonical)}"></head>`);
+    const inventoryCars = await inventory.list();
+    const cars = inventoryCars.filter((car) => car.make !== "Mercedes-Benz" && hasDisplayablePrice(car));
+    const content = cars.map((car) => {
+      const title = `${car.year} ${car.make} ${car.model}${car.trim ? ` ${car.trim}` : ""}`;
+      const href = `/cars/${encodeURIComponent(car.slug || car.id)}`;
+      return `<article><a href="${esc(href)}"><img src="${esc(mainCarImage(car))}" alt="${esc(`${title} exterior`)}" width="480" loading="lazy"><h3>${esc(title)}</h3></a><p>${car.price == null || Number(car.price) === 0 ? "Ask for price" : `KSh ${Number(car.price).toLocaleString("en-KE")}`} · ${Number(car.mileage) === 0 ? "Inquire about mileage" : `${Number(car.mileage).toLocaleString("en-KE")} km`} · ${esc(car.status === "In Stock" ? "Available" : car.status)}</p><p>${esc(car.description || "Contact Tristar Motors in Nairobi to arrange a viewing.")}</p></article>`;
+    }).join("");
+    const skeletons = Array.from({ length: 6 }, () => `<article class="car-card car-card--skeleton" aria-hidden="true"><div class="car-image-wrap"></div><div class="car-info"><div class="car-topline"><span class="skeleton-line skeleton-line--sm"></span><span class="skeleton-line skeleton-line--xs"></span></div><span class="skeleton-line skeleton-line--title"></span><div class="skeleton-specs"><span class="skeleton-line"></span><span class="skeleton-line"></span></div><div class="car-bottom"><span class="skeleton-line skeleton-line--price"></span><span class="skeleton-line skeleton-line--btn"></span></div></div></article>`).join("");
+    const initialCarsScript = `<script type="application/json" id="initial-cars">${jsonForHtml(cars.map(publicCar))}</script>`;
+    html = html.replace(/(<div class="car-grid" id="car-grid"[^>]*>)[\s\S]*?(<\/div>)/, `$1${skeletons}$2`);
+    html = html.replace("</body>", `${initialCarsScript}<noscript><section><h2>Backroom vehicles for sale in Nairobi</h2>${content}</section></noscript></body>`);
+    response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff" });
+    response.end(request.method === "HEAD" ? undefined : html);
+  };
   const homePage = async (request, response, nonce) => {
     const filePath = staticFilePath(staticDirectory, "/index.html");
     let html = await readFile(filePath, "utf8");
@@ -547,8 +569,8 @@ export function createInventoryApi(inventory, {
       }
       if (staticDirectory && (request.method === "GET" || request.method === "HEAD") && url.pathname === "/sitemap.xml") {
         const origin = siteOrigin(request);
-      const urls = (await inventory.list()).filter((car) => car.make === "Mercedes-Benz" && car.status === "In Stock" && hasDisplayablePrice(car)).map((car) => `<url><loc>${esc(origin)}/cars/${encodeURIComponent(car.slug || car.id)}</loc></url>`).join("");
-        const xml = `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${esc(origin)}/</loc></url><url><loc>${esc(origin)}/sell-your-car</loc></url>${urls}</urlset>`;
+        const urls = (await inventory.list()).filter((car) => car.status === "In Stock" && hasDisplayablePrice(car)).map((car) => `<url><loc>${esc(origin)}/cars/${encodeURIComponent(car.slug || car.id)}</loc></url>`).join("");
+        const xml = `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${esc(origin)}/</loc></url><url><loc>${esc(origin)}/backroom</loc></url><url><loc>${esc(origin)}/sell-your-car</loc></url>${urls}</urlset>`;
         response.writeHead(200, { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=300" });
         response.end(request.method === "HEAD" ? undefined : xml);
         return;
@@ -560,6 +582,15 @@ export function createInventoryApi(inventory, {
           return;
         }
         await homePage(request, response, nonce);
+        return;
+      }
+      if (staticDirectory && (request.method === "GET" || request.method === "HEAD") && ["/backroom/", "/backroom.html"].includes(url.pathname)) {
+        response.writeHead(308, { Location: `/backroom${url.search}`, "Cache-Control": "public, max-age=86400" });
+        response.end();
+        return;
+      }
+      if (staticDirectory && (request.method === "GET" || request.method === "HEAD") && url.pathname === "/backroom") {
+        await backroomPage(request, response, nonce);
         return;
       }
       if (staticDirectory && (request.method === "GET" || request.method === "HEAD") && url.pathname === "/sell-your-car/") {
@@ -585,7 +616,7 @@ export function createInventoryApi(inventory, {
             return;
           }
         }
-        if (!car || car.make !== "Mercedes-Benz" || !hasDisplayablePrice(car)) {
+        if (!car || !hasDisplayablePrice(car)) {
           response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" });
           response.end("Vehicle not found");
           return;
