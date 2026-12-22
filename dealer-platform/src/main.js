@@ -866,6 +866,7 @@ function renderAdmin(){
   renderGalleryUploadWorkspace();
   wireCommon();
   const carForm = document.querySelector("#car-form");
+  wireVehicleBrandFields(carForm);
   carForm?.addEventListener("input", scheduleVehicleDraftSave);
   carForm?.addEventListener("change", scheduleVehicleDraftSave);
   const priceInput = document.querySelector("#admin-price-input");
@@ -969,7 +970,7 @@ function renderAdmin(){
       const multiplier = form.get("priceUnit") === "millions" ? 1_000_000 : 1;
       parsedPrice = Number(rawPrice) === 0 ? 0 : Math.round(Number(rawPrice) * multiplier);
     }
-    const fields={year:Number(form.get("year")),make:String(form.get("make")||"Mercedes-Benz").trim(),model:String(form.get("model")).trim(),trim:String(form.get("trim")||"").trim(),body:String(form.get("body")||"Sedan"),price:parsedPrice,mileage:Number(form.get("mileage")||0),transmission:String(form.get("transmission")||"7G-TRONIC Plus Auto").trim(),engine:String(form.get("engine")||"").trim(),class:String(form.get("class")||"C-Class").trim(),chassis:String(form.get("chassis")||"").trim(),drivetrain:String(form.get("drivetrain")||"RWD").trim(),power:String(form.get("power")||"").trim(),acceleration:String(form.get("acceleration")||"").trim(),color:String(form.get("color")||"Polar White").trim(),interior:String(form.get("interior")||"Black Leather").trim(),condition:String(form.get("condition")||"Pre-owned").trim(),description:String(form.get("description")||"").trim(),features:String(form.get("featuresText")).split(/\r?\n/).map(value=>value.trim()).filter(Boolean),type:String(form.get("body")||"Sedan"),fuel:String(form.get("fuel")||"Petrol").trim(),vin:String(form.get("vin")||"").trim().toUpperCase(),status:String(form.get("status")||"In Stock"),image:String(form.get("image")).trim(),mainImageManual:form.get("mainImageManual")==="true",badges:String(form.get("badges")||"").split(",").map(s=>s.trim()).filter(Boolean)};
+    const fields={year:Number(form.get("year")),make:String(form.get("make")||"Mercedes-Benz").trim(),model:String(form.get("model")).trim(),trim:String(form.get("trim")||"").trim(),body:String(form.get("body")||"Sedan"),price:parsedPrice,mileage:Number(form.get("mileage")||0),transmission:String(form.get("transmission")||(String(form.get("make")||"Mercedes-Benz").trim().toLowerCase()==="mercedes-benz"?"7G-TRONIC Plus Auto":"Automatic")).trim(),engine:String(form.get("engine")||"").trim(),class:String(form.get("class")||"").trim(),chassis:String(form.get("chassis")||"").trim(),drivetrain:String(form.get("drivetrain")||"").trim(),power:String(form.get("power")||"").trim(),acceleration:String(form.get("acceleration")||"").trim(),color:String(form.get("color")||"").trim(),interior:String(form.get("interior")||"").trim(),condition:String(form.get("condition")||"Pre-owned").trim(),description:String(form.get("description")||"").trim(),features:String(form.get("featuresText")).split(/\r?\n/).map(value=>value.trim()).filter(Boolean),type:String(form.get("body")||"Sedan"),fuel:String(form.get("fuel")||"Petrol").trim(),vin:String(form.get("vin")||"").trim().toUpperCase(),status:String(form.get("status")||"In Stock"),image:String(form.get("image")).trim(),mainImageManual:form.get("mainImageManual")==="true",badges:String(form.get("badges")||"").split(",").map(s=>s.trim()).filter(Boolean)};
     if (draftMediaId) {
       const mediaId = draftMediaId;
       const draftImages = photoCategories.flatMap(([key]) => draftGallery[key] || []);
@@ -1071,6 +1072,119 @@ const MERCEDES_INTERIORS = [
 const MERCEDES_CONDITIONS = [
   "Pre-owned", "Well maintained", "Service history available", "Foreign used", "Locally used"
 ];
+
+const OTHER_BRAND_MODELS = {
+  BMW: ["X3", "X5", "X6", "X7", "320i", "520i", "530i"],
+  "Land Rover": ["Range Rover", "Range Rover Sport", "Range Rover Evoque", "Discovery", "Defender"],
+  Porsche: ["Cayenne", "Macan", "Panamera", "911", "Taycan"],
+  Lexus: ["RX", "NX", "LX", "GX", "ES", "IS"],
+  Toyota: ["Land Cruiser", "Prado", "RAV4", "Harrier", "Hilux", "Corolla"],
+  Audi: ["Q5", "Q7", "Q8", "A4", "A6", "A8"],
+  Volkswagen: ["Golf", "Tiguan", "Touareg", "Passat"],
+  Volvo: ["XC60", "XC90", "XC40", "S60", "S90"],
+  Chevrolet: ["Tahoe", "Suburban", "Blazer", "Equinox", "Colorado", "Camaro", "Corvette"],
+  Mazda: ["CX-5", "CX-9", "CX-60", "Mazda3", "Mazda6"],
+  Nissan: ["X-Trail", "Patrol", "Note", "Navara", "Murano"],
+  Subaru: ["Forester", "Outback", "Impreza", "WRX"],
+  Honda: ["CR-V", "Civic", "Accord", "Fit", "Vezel"],
+  Mitsubishi: ["Outlander", "Pajero", "L200", "Eclipse Cross"],
+  Ford: ["Ranger", "Everest", "Explorer", "Mustang", "Escape"],
+  Jeep: ["Wrangler", "Grand Cherokee", "Cherokee", "Compass"],
+};
+const GENERAL_FEATURES = ["Sunroof / Panoramic Roof", "Leather Seats", "360° Camera", "Heated Seats", "Apple CarPlay / Android Auto", "Blind Spot Monitoring", "Keyless Start", "Parking Sensors", "Automatic Climate Control"];
+
+function wireVehicleBrandFields(form) {
+  if (!form) return;
+  const makeInput = form.elements.namedItem("make");
+  if (!makeInput) return;
+  const normalize = (value) => String(value || "").trim().toLowerCase();
+  let previousMake = normalize(makeInput.value);
+  const setOptions = (id, values) => {
+    const list = form.querySelector(`#${id}`);
+    if (list) list.replaceChildren(...values.map((value) => new Option(value, value)));
+  };
+  const update = (changed = false) => {
+    const make = normalize(makeInput.value);
+    const mercedes = make === "mercedes-benz";
+    const brand = Object.keys(OTHER_BRAND_MODELS).find((name) => normalize(name) === make);
+    for (const name of ["class", "chassis"]) {
+      const field = form.elements.namedItem(name);
+      if (!field) continue;
+      field.disabled = !mercedes;
+      const label = field.closest("label");
+      if (label) {
+        label.hidden = !mercedes;
+        label.style.display = mercedes ? "" : "none";
+      }
+      if (!mercedes) field.value = "";
+    }
+    const model = form.elements.namedItem("model");
+    if (model) {
+      model.setAttribute("list", "mercedes-model-suggestions");
+      model.placeholder = mercedes ? "Pick or type e.g. C180 Avantgarde" : "Pick or type a model";
+      if (changed) model.value = "";
+    }
+    const existingModels = store.cars.filter((car) => normalize(car.make) === make).map((car) => car.model).filter(Boolean);
+    setOptions("mercedes-model-suggestions", [...new Set([...(mercedes ? MERCEDES_MODELS : OTHER_BRAND_MODELS[brand] || []), ...existingModels])]);
+    setOptions("mercedes-engine-suggestions", mercedes ? MERCEDES_ENGINES : []);
+    const engine = form.elements.namedItem("engine");
+    if (engine) engine.placeholder = mercedes ? "Pick or type e.g. 2.0L Turbo M274" : "Enter engine specification";
+    const selectOptions = {
+      transmission: mercedes ? ["7G-TRONIC Plus Auto", "9G-TRONIC Auto", "8G-DCT Dual-Clutch", "7G-DCT Dual-Clutch", "Automatic", "Manual"] : ["Automatic", "Manual", "CVT", "Dual-clutch"],
+      drivetrain: mercedes ? ["RWD", "4MATIC", "AWD", "FWD"] : ["RWD", "AWD", "FWD", "4WD"],
+      color: mercedes ? MERCEDES_COLORS : ["White", "Black", "Silver", "Grey", "Blue", "Red", "Green", "Brown", "Other"],
+      interior: mercedes ? MERCEDES_INTERIORS : ["Black", "Beige", "Brown", "Grey", "Leather", "Fabric", "Other"],
+    };
+    for (const [name, values] of Object.entries(selectOptions)) {
+      const select = form.elements.namedItem(name);
+      if (!select) continue;
+      const selected = changed ? "" : select.value;
+      const placeholder = new Option(`Select ${name}`, "");
+      placeholder.disabled = true;
+      const choices = [...new Set([...values, ...(selected ? [selected] : [])])];
+      select.replaceChildren(placeholder, ...choices.map((value) => new Option(value, value)));
+      select.value = selected;
+    }
+    if (changed) {
+      for (const name of ["class", "chassis", "engine"]) {
+        const field = form.elements.namedItem(name);
+        if (field) field.value = "";
+      }
+      const features = form.elements.namedItem("featuresText");
+      if (features) features.value = features.value.split(/\r?\n/).filter((value) => mercedes || !POPULAR_FEATURES.some((feature) => feature.toLowerCase() === value.trim().toLowerCase() && !GENERAL_FEATURES.some((general) => general.toLowerCase() === feature.toLowerCase()))).join("\n");
+    }
+    const pills = form.querySelector(".quick-feature-pills");
+    if (pills) {
+      const selected = (form.elements.namedItem("featuresText")?.value || "").split(/\r?\n/).map((value) => value.trim().toLowerCase());
+      const features = mercedes ? POPULAR_FEATURES : GENERAL_FEATURES;
+      pills.replaceChildren(...features.map((feature) => {
+        const button = document.createElement("button");
+        const active = selected.includes(feature.toLowerCase());
+        button.type = "button";
+        button.className = `btn btn-light feature-pill-btn${active ? " active" : ""}`;
+        button.dataset.action = "toggle-feature-pill";
+        button.dataset.feature = feature;
+        button.textContent = `${active ? "✓ " : "+ "}${feature}`;
+        button.style.cssText = `padding:4px 9px;font-size:11px;border-radius:99px;border:1px solid ${active ? "#b4862b" : "#dce2e9"};background:${active ? "#b4862b1a" : "#fff"};color:${active ? "#8a661c" : "#374151"};font-weight:${active ? "600" : "400"}`;
+        return button;
+      }));
+    }
+  };
+  update();
+  const handleMakeChange = () => {
+    const currentMake = normalize(makeInput.value);
+    if (currentMake !== previousMake) {
+      update(true);
+      previousMake = currentMake;
+      scheduleVehicleDraftSave();
+    }
+  };
+  makeInput.addEventListener("input", () => {
+    const make = normalize(makeInput.value);
+    if (make === "mercedes-benz" || Object.keys(OTHER_BRAND_MODELS).some((name) => normalize(name) === make)) handleMakeChange();
+  });
+  makeInput.addEventListener("change", handleMakeChange);
+}
 
 const POPULAR_FEATURES = [
   "AMG Line Styling", "Sunroof / Panoramic Roof", "Leather Ergonomic Seats",
