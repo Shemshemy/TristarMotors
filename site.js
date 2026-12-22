@@ -471,6 +471,11 @@ function setupHome() {
       volkswagen: "https://img.icons8.com/ios-filled/32/volkswagen.png",
       vw: "https://img.icons8.com/ios-filled/32/volkswagen.png",
       volvo: "https://img.icons8.com/ios-filled/32/volvo.png",
+      chevrolet: "https://cdn.simpleicons.org/chevrolet",
+      mazda: "https://cdn.simpleicons.org/mazda",
+      nissan: "https://cdn.simpleicons.org/nissan",
+      mitsubishi: "https://cdn.simpleicons.org/mitsubishi",
+      ford: "https://cdn.simpleicons.org/ford",
       subaru: "https://img.icons8.com/ios-filled/32/subaru.png",
       honda: "https://img.icons8.com/ios-filled/32/honda.png",
       jeep: "https://img.icons8.com/ios-filled/32/jeep.png",
@@ -479,7 +484,7 @@ function setupHome() {
       "land rover": `<svg class="pill-brand-logo" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="10" ry="6" fill="none" stroke="currentColor" stroke-width="1.8"/><text x="12" y="14.2" text-anchor="middle" font-size="6.2" font-weight="700" fill="currentColor">LR</text></svg>`,
       lexus: `<svg class="pill-brand-logo" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="10" ry="7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9.5 7.5 8 15.5h7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
     };
-    const defaultBrands = ["BMW", "Land Rover", "Porsche", "Lexus", "Toyota", "Audi", "Volkswagen", "Volvo"];
+    const defaultBrands = ["BMW", "Land Rover", "Porsche", "Lexus", "Toyota", "Audi", "Volkswagen", "Volvo", "Chevrolet", "Mazda", "Nissan", "Subaru", "Honda", "Mitsubishi", "Ford", "Jeep"];
     const inventoryMakes = vehicles.map((car) => car.make).filter(Boolean);
     const makes = [...new Set([...defaultBrands, ...inventoryMakes])];
     backroomMakePills.innerHTML = [

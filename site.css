@@ -2349,12 +2349,42 @@ body:has(#vehicle-detail) em {
 
 .class-filter-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   overflow-x: auto;
   padding-bottom: 6px;
   margin-bottom: 20px;
   scrollbar-width: thin;
+  scrollbar-color: rgba(13, 15, 18, 0.16) transparent;
+}
+
+.class-filter-bar::-webkit-scrollbar {
+  height: 4px;
+}
+
+.class-filter-bar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.class-filter-bar::-webkit-scrollbar-thumb {
+  background: rgba(13, 15, 18, 0.16);
+  border-radius: 9999px;
+}
+
+.class-filter-bar::-webkit-scrollbar-thumb:hover {
+  background: rgba(13, 15, 18, 0.3);
+}
+
+@media (max-width: 768px) {
+  .class-filter-bar {
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+  }
+
+  .class-filter-bar::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 .class-chip {

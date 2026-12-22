@@ -5,6 +5,12 @@ import { Pool } from "pg";
 import { starterCars } from "../src/data.js";
 
 export const INVENTORY_STATUSES = ["In Stock", "Pending", "Sold"];
+const vehicleMakes = ["Mercedes-Benz", "BMW", "Land Rover", "Porsche", "Lexus", "Toyota", "Audi", "Volkswagen", "Volvo", "Chevrolet", "Mazda", "Nissan", "Subaru", "Honda", "Mitsubishi", "Ford", "Jeep"];
+const makeNames = new Map(vehicleMakes.map((make) => [make.toLowerCase(), make]));
+function normalizeMake(value) {
+  const make = String(value || "Mercedes-Benz").trim();
+  return makeNames.get(make.toLowerCase()) || make;
+}
 export function slugifyVehicleId(car, fallbackId = "mercedes-benz") {
   const base = [car.model || car.make || "mercedes-benz", car.year]
     .filter((part) => part !== null && part !== undefined && String(part).trim() !== "")
@@ -23,7 +29,7 @@ function normalizeDrivetrain(value) {
 function normalizeCar(car) {
   let price = car.price == null || car.price === "" ? null : Number(car.price);
   if (price !== null && Number.isFinite(price) && price > 0 && price < 1000) price = Math.round(price * 1_000_000);
-  const normalized = { ...car, slug: car.slug || car.id, make: car.make || "Mercedes-Benz", price, body: car.body || car.type || "Sedan", type: car.type || car.body || "Sedan", fuel: normalizeFuel(car.fuel), drivetrain: normalizeDrivetrain(car.drivetrain) };
+  const normalized = { ...car, slug: car.slug || car.id, make: normalizeMake(car.make), price, body: car.body || car.type || "Sedan", type: car.type || car.body || "Sedan", fuel: normalizeFuel(car.fuel), drivetrain: normalizeDrivetrain(car.drivetrain) };
   const className = String(normalized.class || "");
   const model = String(normalized.model || "").trim();
   if (/^(?:GLA|GLB|GLC|GLE|GLS|GL)(?:\b|[0-9])/i.test(model) || /^ML\b/i.test(model) || /^(?:(?:GLA|GLB|GLC|GLE|GLS|ML)-Class|GLC & ML)$/i.test(className)) {
