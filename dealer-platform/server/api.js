@@ -3,9 +3,13 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { extname, join, resolve, sep } from "node:path";
+import { brotliCompress, gzip, constants as zlibConstants } from "node:zlib";
+import { promisify } from "node:util";
 import { AdminAuth } from "./auth.js";
 import { INVENTORY_STATUSES, slugifyVehicleId } from "./inventory.js";
 import { RateLimiter, getClientIp } from "./limiter.js";
+import { PublicCache } from "./public-cache.js";
+import { imagePresentation } from "./image-variants.js";
 
 const JSON_HEADERS = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -53,12 +57,18 @@ function publicCar(car) {
   return Object.fromEntries(Object.entries(car).filter(([field]) => PUBLIC_CAR_FIELDS.has(field)));
 }
 
+function listingCar(car, storage) {
+  const fields = ["id", "slug", "year", "make", "model", "trim", "body", "type", "class", "chassis", "price", "mileage", "transmission", "drivetrain", "fuel", "engine", "status", "badges", "badge"];
+  const image = imagePresentation(mainCarImage(car), storage);
+  return { ...Object.fromEntries(fields.filter((field) => car[field] !== undefined).map((field) => [field, car[field]])), image: image.src, ...(image.srcset ? { imageSrcset: image.srcset, imageSizes: image.sizes } : {}) };
+}
+
 function mainCarImage(car) {
   return car.image || car.galleryByCategory?.front?.[0] || car.gallery?.[0] || "";
 }
 
 function frontCarImage(car) {
-  return car.galleryByCategory?.front?.[0] || car.image || car.gallery?.[0] || "";
+  return car.frontImage || car.galleryByCategory?.front?.[0] || car.image || car.gallery?.[0] || "";
 }
 
 function hasDisplayablePrice(car) {
@@ -106,9 +116,35 @@ async function importInstagramImage(url, objectStorage) {
   return objectStorage.upload(key, bytes, contentType);
 }
 
-function send(response, status, value) {
-  response.writeHead(status, JSON_HEADERS);
-  response.end(JSON.stringify(value));
+const gzipAsync = promisify(gzip);
+const brotliAsync = promisify(brotliCompress);
+function preferredEncoding(header = "") {
+  const qualities = new Map(String(header).split(",").map((part) => {
+    const [name, ...params] = part.trim().toLowerCase().split(";");
+    const quality = params.find((param) => param.trim().startsWith("q="));
+    const q = quality ? Number(quality.trim().slice(2)) : 1;
+    return [name, Number.isFinite(q) && q >= 0 && q <= 1 ? q : 0];
+  }));
+  const br = qualities.get("br") ?? qualities.get("*") ?? 0;
+  const gz = qualities.get("gzip") ?? qualities.get("*") ?? 0;
+  return br > 0 && br >= gz ? "br" : gz > 0 ? "gzip" : "";
+}
+async function sendText(request, response, status, headers, body) {
+  const bytes = Buffer.from(body || "");
+  const encoding = bytes.length >= 1024 ? preferredEncoding(request.headers["accept-encoding"]) : "";
+  const resultHeaders = { ...headers, Vary: headers.Vary ? `${headers.Vary}, Accept-Encoding` : "Accept-Encoding" };
+  let output = bytes;
+  if (encoding) {
+    try {
+      output = encoding === "br" ? await brotliAsync(bytes, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 4 } }) : await gzipAsync(bytes);
+      resultHeaders["Content-Encoding"] = encoding;
+    } catch { output = bytes; }
+  }
+  response.writeHead(status, resultHeaders);
+  response.end(request.method === "HEAD" ? undefined : output);
+}
+function send(response, status, value, headers = {}) {
+  void sendText(response.req, response, status, { ...JSON_HEADERS, ...headers }, JSON.stringify(value));
 }
 
 function setSecurityHeaders(response, nonce) {
@@ -151,11 +187,9 @@ async function readJson(request, maxBodyBytes = MAX_BODY_BYTES) {
 }
 
 async function uniqueVehicleSlug(inventory, baseSlug) {
-  const cars = await inventory.list();
-  const slugs = new Set(cars.map((car) => car.slug || car.id));
   let candidate = baseSlug;
   let suffix = 2;
-  while (slugs.has(candidate)) {
+  while (await inventory.getBySlug(candidate)) {
     candidate = `${baseSlug}-${suffix}`;
     suffix += 1;
   }
@@ -293,6 +327,10 @@ export function createInventoryApi(inventory, {
 } = {}) {
   const auth = new AdminAuth(adminPassword, { passwordFilePath });
   const approvalProgress = new Map();
+  const publicCache = new PublicCache();
+  const cachedList = (search = "") => publicCache.get(`inventory:list:${search}`, () => inventory.listPublicCards());
+  const cachedCar = (slug, search = "") => publicCache.get(JSON.stringify(["inventory:car", slug, search]), async () =>
+    await inventory.getBySlug(slug) || await inventory.get(slug));
   const configuredSiteUrl = process.env.TRISTAR_SITE_URL ||
     (process.env.NODE_ENV === "production" ? "https://tristarmotors.co.ke" : process.env.RENDER_EXTERNAL_URL || "");
   const siteOrigin = (request) => {
@@ -311,6 +349,7 @@ export function createInventoryApi(inventory, {
     return `${request.headers["x-forwarded-proto"] === "https" ? "https" : "http"}://${host}`;
   };
   const esc = (value = "") => String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+  const imageAttrs = (image) => `src="${esc(image.src)}" width="${image.width}" height="${image.height}"${image.srcset ? ` srcset="${esc(image.srcset)}" sizes="${esc(image.sizes)}"` : ""}`;
   const jsonForHtml = (value) => JSON.stringify(value).replace(/</g, "\\u003c");
   const vehiclePage = async (request, response, car, origin, nonce) => {
     const title = `${car.year} ${car.make} ${car.model}${car.trim ? ` ${car.trim}` : ""} for Sale in Nairobi | Tristar Motors`;
@@ -362,14 +401,14 @@ export function createInventoryApi(inventory, {
     setText("detail-chassis", car.chassis || "Not listed");
     setText("detail-interior", car.interior || "Not listed");
     setText("detail-condition", car.condition || "Pre-owned");
+    const detailImage = imagePresentation(mainCarImage(car), objectStorage, "(max-width: 800px) 100vw, 65vw");
     html = html.replace(/<img id="detail-image"[^>]*>/i,
-      `<img id="detail-image" src="${esc(new URL(mainCarImage(car), origin).href)}" alt="${esc(`${car.year} ${car.make} ${car.model} exterior`)}" fetchpriority="high">`);
+      `<img id="detail-image" ${imageAttrs(detailImage)} alt="${esc(`${car.year} ${car.make} ${car.model} exterior`)}" fetchpriority="high" decoding="async">`);
     const featureList = Array.isArray(car.features) && car.features.length
       ? car.features.map((feature) => `<li>${esc(feature)}</li>`).join("")
       : `<li>Contact us for available vehicle details.</li>`;
     html = html.replace(/(<ul\b[^>]*\bid="detail-features"[^>]*>)[\s\S]*?(<\/ul>)/i, `$1${featureList}$2`);
-    response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff" });
-    response.end(request.method === "HEAD" ? undefined : html);
+    await sendText(request, response, 200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff" }, html);
   };
   const sellYourCarPage = async (request, response, origin, nonce) => {
     const htmlPath = staticFilePath(staticDirectory, "/sell-your-car.html");
@@ -390,8 +429,7 @@ export function createInventoryApi(inventory, {
       .replace(/<meta name="description"[^>]*>/i, "")
       .replace(/<script>(\s*window\.dataLayer)/i, `<script nonce="${nonce}">$1`)
       .replace("</head>", `${seo}</head>`);
-    response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff" });
-    response.end(request.method === "HEAD" ? undefined : html);
+    await sendText(request, response, 200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff" }, html);
   };
   const backroomPage = async (request, response, nonce) => {
     const filePath = staticFilePath(staticDirectory, "/backroom.html");
@@ -401,19 +439,18 @@ export function createInventoryApi(inventory, {
     html = html.replace(/<link rel="canonical" href="[^"]*">/i, `<link rel="canonical" href="${esc(canonical)}">`)
       .replace(/<script>(\s*window\.dataLayer)/i, `<script nonce="${nonce}">$1`)
       .replace("</head>", `<meta property="og:url" content="${esc(canonical)}"></head>`);
-    const inventoryCars = await inventory.list();
+    const inventoryCars = await cachedList();
     const cars = inventoryCars.filter((car) => car.make !== "Mercedes-Benz" && hasDisplayablePrice(car));
     const content = cars.map((car) => {
       const title = `${car.year} ${car.make} ${car.model}${car.trim ? ` ${car.trim}` : ""}`;
       const href = `/cars/${encodeURIComponent(car.slug || car.id)}`;
-      return `<article><a href="${esc(href)}"><img src="${esc(mainCarImage(car))}" alt="${esc(`${title} exterior`)}" width="480" loading="lazy"><h3>${esc(title)}</h3></a><p>${car.price == null || Number(car.price) === 0 ? "Ask for price" : `KSh ${Number(car.price).toLocaleString("en-KE")}`} · ${Number(car.mileage) === 0 ? "Inquire about mileage" : `${Number(car.mileage).toLocaleString("en-KE")} km`} · ${esc(car.status === "In Stock" ? "Available" : car.status)}</p><p>${esc(car.description || "Contact Tristar Motors in Nairobi to arrange a viewing.")}</p></article>`;
+      return `<article><a href="${esc(href)}"><img src="${esc(mainCarImage(car))}" alt="${esc(`${title} exterior`)}" width="480" height="300" loading="lazy" decoding="async"><h3>${esc(title)}</h3></a><p>${car.price == null || Number(car.price) === 0 ? "Ask for price" : `KSh ${Number(car.price).toLocaleString("en-KE")}`} · ${Number(car.mileage) === 0 ? "Inquire about mileage" : `${Number(car.mileage).toLocaleString("en-KE")} km`} · ${esc(car.status === "In Stock" ? "Available" : car.status)}</p><p>${esc(car.description || "Contact Tristar Motors in Nairobi to arrange a viewing.")}</p></article>`;
     }).join("");
     const skeletons = Array.from({ length: 6 }, () => `<article class="car-card car-card--skeleton" aria-hidden="true"><div class="car-image-wrap"></div><div class="car-info"><div class="car-topline"><span class="skeleton-line skeleton-line--sm"></span><span class="skeleton-line skeleton-line--xs"></span></div><span class="skeleton-line skeleton-line--title"></span><div class="skeleton-specs"><span class="skeleton-line"></span><span class="skeleton-line"></span></div><div class="car-bottom"><span class="skeleton-line skeleton-line--price"></span><span class="skeleton-line skeleton-line--btn"></span></div></div></article>`).join("");
-    const initialCarsScript = `<script type="application/json" id="initial-cars">${jsonForHtml(cars.map(publicCar))}</script>`;
+    const initialCarsScript = `<script type="application/json" id="initial-cars">${jsonForHtml(cars.map((car) => listingCar(car, objectStorage)))}</script>`;
     html = html.replace(/(<div class="car-grid" id="car-grid"[^>]*>)[\s\S]*?(<\/div>)/, `$1${skeletons}$2`);
     html = html.replace("</body>", `${initialCarsScript}<noscript><section><h2>Backroom vehicles for sale in Nairobi</h2>${content}</section></noscript></body>`);
-    response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff" });
-    response.end(request.method === "HEAD" ? undefined : html);
+    await sendText(request, response, 200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff" }, html);
   };
   const homePage = async (request, response, nonce) => {
     const filePath = staticFilePath(staticDirectory, "/index.html");
@@ -450,7 +487,7 @@ export function createInventoryApi(inventory, {
       .replace(/<script>(\s*window\.dataLayer)/i, `<script nonce="${nonce}">$1`)
       .replace(/<meta name="description" content="[^"]*">/i, `<meta name="description" content="${esc(description)}">`)
       .replace("</head>", `${homepageSeo}</head>`);
-    const inventoryCars = await inventory.list();
+    const inventoryCars = await cachedList();
     const cars = inventoryCars.filter((car) => car.make === "Mercedes-Benz" && hasDisplayablePrice(car));
     const heroCars = inventoryCars
       .filter((car) => car.make === "Mercedes-Benz" && car.status === "In Stock" && frontCarImage(car))
@@ -461,19 +498,20 @@ export function createInventoryApi(inventory, {
     }).formatToParts(new Date()).filter(({ type }) => type !== "literal").map(({ type, value }) => [type, value]));
     const rotationDay = Math.floor(Date.UTC(Number(dateParts.year), Number(dateParts.month) - 1, Number(dateParts.day)) / 86_400_000);
     const heroImage = heroCars.length ? heroCars[rotationDay % heroCars.length].image : "/images/cars/g350d_front.jpg";
-    html = html.replace('<div class="hero-photo" aria-hidden="true"><img src="/images/cars/g350d_front.jpg" alt=""></div>',
-      `<div class="hero-photo" aria-hidden="true"><img src="${esc(heroImage)}" alt="" fetchpriority="high"></div>`);
+    let hero = imagePresentation(heroImage, objectStorage, "100vw");
+    if (!hero.srcset) hero = imagePresentation("/images/cars/g350d_front.jpg", objectStorage, "100vw");
+    html = html.replace('<div class="hero-photo" aria-hidden="true"><img src="/images/cars/g350d_front-1200.webp" srcset="/images/cars/g350d_front-640.webp 640w, /images/cars/g350d_front-1200.webp 1200w" sizes="100vw" width="1200" height="1200" alt="" loading="eager" fetchpriority="high" decoding="async"></div>',
+      `<div class="hero-photo" aria-hidden="true"><img ${imageAttrs(hero)} alt="" loading="eager" fetchpriority="high" decoding="async"></div>`);
     const content = cars.map((car) => {
       const title = `${car.year} ${car.make} ${car.model}${car.trim ? ` ${car.trim}` : ""}`;
       const href = `/cars/${encodeURIComponent(car.slug || car.id)}`;
-      return `<article><a href="${esc(href)}"><img src="${esc(mainCarImage(car))}" alt="${esc(`${title} exterior`)}" width="480" loading="lazy"><h3>${esc(title)}</h3></a><p>${car.price == null || Number(car.price) === 0 ? "Ask for price" : `KSh ${Number(car.price).toLocaleString("en-KE")}`} · ${Number(car.mileage) === 0 ? "Inquire about mileage" : `${Number(car.mileage).toLocaleString("en-KE")} km`} · ${esc(car.status === "In Stock" ? "Available" : car.status)}</p><p>${esc(car.description || "Contact Tristar Motors in Nairobi to arrange a viewing.")}</p></article>`;
+      return `<article><a href="${esc(href)}"><img src="${esc(mainCarImage(car))}" alt="${esc(`${title} exterior`)}" width="480" height="300" loading="lazy" decoding="async"><h3>${esc(title)}</h3></a><p>${car.price == null || Number(car.price) === 0 ? "Ask for price" : `KSh ${Number(car.price).toLocaleString("en-KE")}`} · ${Number(car.mileage) === 0 ? "Inquire about mileage" : `${Number(car.mileage).toLocaleString("en-KE")} km`} · ${esc(car.status === "In Stock" ? "Available" : car.status)}</p><p>${esc(car.description || "Contact Tristar Motors in Nairobi to arrange a viewing.")}</p></article>`;
     }).join("");
     const skeletons = Array.from({ length: 6 }, () => `<article class="car-card car-card--skeleton" aria-hidden="true"><div class="car-image-wrap"></div><div class="car-info"><div class="car-topline"><span class="skeleton-line skeleton-line--sm"></span><span class="skeleton-line skeleton-line--xs"></span></div><span class="skeleton-line skeleton-line--title"></span><div class="skeleton-specs"><span class="skeleton-line"></span><span class="skeleton-line"></span></div><div class="car-bottom"><span class="skeleton-line skeleton-line--price"></span><span class="skeleton-line skeleton-line--btn"></span></div></div></article>`).join("");
-    const initialCarsScript = `<script type="application/json" id="initial-cars">${jsonForHtml(cars.map(publicCar))}</script>`;
+    const initialCarsScript = `<script type="application/json" id="initial-cars">${jsonForHtml(cars.map((car) => listingCar(car, objectStorage)))}</script>`;
     html = html.replace(/(<div class="car-grid" id="car-grid"[^>]*>)[\s\S]*?(<\/div>)/, `$1${skeletons}$2`);
     html = html.replace("</body>", `${initialCarsScript}<noscript><section><h2>Cars for sale in Nairobi</h2>${content}</section></noscript></body>`);
-    response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff" });
-    response.end(request.method === "HEAD" ? undefined : html);
+    await sendText(request, response, 200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff" }, html);
   };
   const server = createServer(async (request, response) => {
     const nonce = randomBytes(18).toString("base64");
@@ -556,10 +594,22 @@ export function createInventoryApi(inventory, {
         return;
       }
       if (request.method === "GET" && url.pathname === "/api/cars") {
-        const cars = await inventory.list();
-        send(response, 200, auth.isAuthenticated(request)
-          ? cars
-          : cars.map(publicCar));
+        if (auth.isAuthenticated(request)) {
+          send(response, 200, await inventory.list(), { Vary: "Cookie" });
+        } else {
+          const cars = await cachedList(url.search);
+          send(response, 200, cars.map((car) => listingCar(car, objectStorage)), { "Cache-Control": "public, max-age=300, stale-while-revalidate=3600", Vary: "Cookie" });
+        }
+        return;
+      }
+      const publicVehicleMatch = url.pathname.match(/^\/api\/vehicles\/([^/]+)$/);
+      if (request.method === "GET" && publicVehicleMatch) {
+        let slug;
+        try { slug = decodeURIComponent(publicVehicleMatch[1]); } catch { send(response, 400, { error: "Invalid vehicle identifier" }); return; }
+        const car = await cachedCar(slug, url.search);
+        if (!car || !hasDisplayablePrice(car)) { send(response, 404, { error: "Vehicle not found" }); return; }
+        const image = imagePresentation(mainCarImage(car), objectStorage, "(max-width: 800px) 100vw, 65vw");
+        send(response, 200, { ...publicCar(car), ...(image.srcset ? { imageSrcset: image.srcset, imageSizes: image.sizes } : {}) }, { "Cache-Control": "public, max-age=300, stale-while-revalidate=3600" });
         return;
       }
       if (staticDirectory && (request.method === "GET" || request.method === "HEAD") && url.pathname === "/robots.txt") {
@@ -606,7 +656,7 @@ export function createInventoryApi(inventory, {
       if (staticDirectory && vehicleRoute && (request.method === "GET" || request.method === "HEAD")) {
         let id = "";
         try { id = decodeURIComponent(vehicleRoute[1]); } catch {}
-        const car = await inventory.getBySlug(id) || await inventory.get(id);
+        const car = await cachedCar(id, url.search);
         if (!car && id.toLowerCase().startsWith("instagram-")) {
           const redirectId = await inventory.findPublishedCarIdForMedia(id.slice("instagram-".length));
           if (redirectId && await inventory.get(redirectId)) {
@@ -750,6 +800,7 @@ export function createInventoryApi(inventory, {
         const error = validateCar(car, car.id, { allowMissingYear: true });
         if (error) { send(response, 400, { error }); return; }
         const saved = await inventory.save(car);
+        publicCache.clear();
         approvalProgress.set(mediaId, { phase: "Saving listing", percent: 92, complete: total, total });
         const published = await inventory.setInstagramDraftStatus(mediaId, "published", car.id);
         if (!published) { send(response, 409, { error: "The draft was already reviewed; reload the page to see its current status" }); return; }
@@ -788,6 +839,7 @@ export function createInventoryApi(inventory, {
           return;
         }
         await inventory.reset();
+        publicCache.clear();
         send(response, 200, await inventory.list());
         return;
       }
@@ -829,6 +881,7 @@ export function createInventoryApi(inventory, {
           return;
         }
         const car = await inventory.setStatus(id, body.status);
+        if (car) publicCache.clear();
         send(response, car ? 200 : 404, car || { error: "Vehicle not found" });
         return;
       }
@@ -844,6 +897,7 @@ export function createInventoryApi(inventory, {
         }
         const previous = await inventory.get(id);
         const car = await inventory.save({ ...body, id, slug: body.slug || previous?.slug || id });
+        publicCache.clear();
         send(response, 200, car);
         return;
       }
@@ -860,7 +914,9 @@ export function createInventoryApi(inventory, {
           return;
         }
         const slug = await uniqueVehicleSlug(inventory, slugifyVehicleId(body, "mercedes-benz-vehicle"));
-        send(response, 201, await inventory.save({ ...body, id, slug }));
+        const car = await inventory.save({ ...body, id, slug });
+        publicCache.clear();
+        send(response, 201, car);
         return;
       }
       if (itemMatch && request.method === "DELETE") {
@@ -869,6 +925,7 @@ export function createInventoryApi(inventory, {
         if (!car) { send(response, 404, { error: "Vehicle not found" }); return; }
         await Promise.all([...new Set([car.image, ...(car.gallery || []), ...(car.frames || []), ...Object.values(car.galleryByCategory || {}).flat()])].map((url) => objectStorage?.deleteUrl(url)));
         const removed = await inventory.remove(id);
+        if (removed) publicCache.clear();
         send(response, removed ? 200 : 404, removed ? { ok: true } : { error: "Vehicle not found" });
         return;
       }

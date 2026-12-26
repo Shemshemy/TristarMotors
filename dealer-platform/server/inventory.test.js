@@ -56,6 +56,42 @@ after(async () => {
   rmSync(directory, { recursive: true, force: true });
 });
 
+test("serves compact cached cards, full details and refreshed inventory after mutations", async (t) => {
+  const performanceServer = createInventoryApi(database, { adminPassword: "local-test-password-strong-enough", objectStorage });
+  await new Promise((resolve) => performanceServer.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise((resolve, reject) => performanceServer.close((error) => error ? reject(error) : resolve())));
+  const testUrl = `http://127.0.0.1:${performanceServer.address().port}`;
+  const loginResponse = await fetch(`${testUrl}/api/auth/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: "Allan", password: "local-test-password-strong-enough" }) });
+  const cookie = loginResponse.headers.get("set-cookie").split(";")[0];
+  const adminFetch = (path, options = {}) => fetch(`${testUrl}${path}`, { ...options, headers: { ...options.headers, Cookie: cookie } });
+  const input = { year: 2024, make: "Chevrolet", model: "Tahoe cache example", price: 5000000, mileage: 100,
+    status: "In Stock", description: "Full description", gallery: ["/images/cars/g350d_front.jpg"],
+    frames: ["frame.webp"], inspectionPoints: ["Inspection complete"] };
+  const created = await adminFetch("/api/cars", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
+  assert.equal(created.status, 201);
+  const car = await created.json();
+  const detailUrl = `/api/vehicles/${encodeURIComponent(car.slug)}`;
+  try {
+    const listResponse = await fetch(`${testUrl}/api/cars`, { headers: { "Accept-Encoding": "gzip" } });
+    assert.match(listResponse.headers.get("cache-control"), /max-age=300/);
+    assert.equal(listResponse.headers.get("content-encoding"), "gzip");
+    const card = (await listResponse.json()).find((item) => item.id === car.id);
+    assert.ok(card);
+    for (const field of ["description", "gallery", "frames", "inspectionPoints"]) assert.equal(Object.hasOwn(card, field), false);
+    const detail = await (await fetch(`${testUrl}${detailUrl}`)).json();
+    assert.equal(detail.description, input.description);
+    assert.deepEqual(detail.gallery, input.gallery);
+    assert.deepEqual(detail.inspectionPoints, input.inspectionPoints);
+    const changed = await adminFetch(`/api/cars/${car.id}/status`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "Sold" }) });
+    assert.equal(changed.status, 200);
+    assert.equal((await (await fetch(`${testUrl}${detailUrl}`)).json()).status, "Sold");
+    assert.equal((await (await fetch(`${testUrl}/api/cars`)).json()).find((item) => item.id === car.id).status, "Sold");
+  } finally {
+    await adminFetch(`/api/cars/${car.id}`, { method: "DELETE" });
+  }
+  assert.equal((await fetch(`${testUrl}${detailUrl}`)).status, 404);
+});
+
 test("serves seeded vehicles and persists a sold status across database reopen", async () => {
   const response = await fetch(`${baseUrl}/api/cars`);
   assert.equal(response.status, 200);

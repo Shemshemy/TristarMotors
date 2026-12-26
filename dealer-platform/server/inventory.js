@@ -56,6 +56,8 @@ export class InventoryDatabase {
       try {
         client = await store.pool.connect();
         await client.query(`CREATE TABLE IF NOT EXISTS inventory (id TEXT PRIMARY KEY, data_json JSONB NOT NULL, status TEXT NOT NULL CHECK (status IN ('In Stock','Pending','Sold')), created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+        await client.query(`CREATE INDEX IF NOT EXISTS inventory_slug_lookup_idx ON inventory ((COALESCE(NULLIF(data_json->>'slug',''), id)))`);
+        await client.query(`CREATE INDEX IF NOT EXISTS inventory_listing_order_idx ON inventory ((CASE status WHEN 'In Stock' THEN 0 WHEN 'Pending' THEN 1 ELSE 2 END), created_at DESC, id DESC)`);
         await client.query(`CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`);
         await client.query(`CREATE TABLE IF NOT EXISTS instagram_drafts (media_id TEXT PRIMARY KEY, data_json JSONB NOT NULL, status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','rejected','published')), created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
         const { rows } = await client.query("SELECT value FROM app_meta WHERE key = 'website_inventory_v1'");
@@ -99,6 +101,7 @@ export class InventoryDatabase {
     mkdirSync(dirname(filename), { recursive: true });
     this.db = new DatabaseSync(filename);
     this.db.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS inventory (id TEXT PRIMARY KEY,data_json TEXT NOT NULL,status TEXT NOT NULL CHECK(status IN ('In Stock','Pending','Sold'))); CREATE TABLE IF NOT EXISTS app_meta(key TEXT PRIMARY KEY,value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS instagram_drafts(media_id TEXT PRIMARY KEY,data_json TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','rejected','published')),created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);`);
+    this.db.exec(`CREATE INDEX IF NOT EXISTS inventory_slug_lookup_idx ON inventory (COALESCE(NULLIF(json_extract(data_json,'$.slug'),''), id));`);
     const migrated = this.db.prepare("SELECT value FROM app_meta WHERE key='website_inventory_v1'").get();
     if (!migrated) {
       const insert = this.db.prepare("INSERT OR IGNORE INTO inventory VALUES(?,?,?)");
@@ -203,6 +206,23 @@ export class InventoryDatabase {
     return this.db.prepare("SELECT data_json,status FROM inventory ORDER BY CASE status WHEN 'In Stock' THEN 0 WHEN 'Pending' THEN 1 ELSE 2 END, rowid DESC").all().map((row) => ({ ...normalizeCar(JSON.parse(row.data_json)), status: row.status }));
   }
 
+  listPublicCards() {
+    if (this.pool) return this.pool.query(`SELECT
+      (data_json - ARRAY['description','gallery','galleryByCategory','frames','frameBase','inspectionPoints','features','vin']::text[]) ||
+      jsonb_build_object(
+        'image', COALESCE(NULLIF(data_json->>'image',''), data_json#>>'{galleryByCategory,front,0}', data_json#>>'{gallery,0}'),
+        'frontImage', COALESCE(data_json#>>'{galleryByCategory,front,0}', NULLIF(data_json->>'image',''), data_json#>>'{gallery,0}')
+      ) AS data_json, status FROM inventory
+      ORDER BY CASE status WHEN 'In Stock' THEN 0 WHEN 'Pending' THEN 1 ELSE 2 END, created_at DESC, id DESC`
+    ).then(({ rows }) => rows.map((row) => ({ ...normalizeCar(row.data_json), status: row.status })));
+    return this.db.prepare(`SELECT json_set(
+      json_remove(data_json,'$.description','$.gallery','$.galleryByCategory','$.frames','$.frameBase','$.inspectionPoints','$.features','$.vin'),
+      '$.image', COALESCE(NULLIF(json_extract(data_json,'$.image'),''),json_extract(data_json,'$.galleryByCategory.front[0]'),json_extract(data_json,'$.gallery[0]')),
+      '$.frontImage', COALESCE(json_extract(data_json,'$.galleryByCategory.front[0]'),NULLIF(json_extract(data_json,'$.image'),''),json_extract(data_json,'$.gallery[0]'))
+    ) AS data_json,status FROM inventory ORDER BY CASE status WHEN 'In Stock' THEN 0 WHEN 'Pending' THEN 1 ELSE 2 END, rowid DESC`).all()
+      .map((row) => ({ ...normalizeCar(JSON.parse(row.data_json)), status: row.status }));
+  }
+
   async listInstagramDrafts() {
     if (this.pool) {
       const { rows } = await this.pool.query("SELECT media_id,data_json,status,created_at FROM instagram_drafts WHERE status='pending' ORDER BY created_at DESC");
@@ -286,9 +306,11 @@ export class InventoryDatabase {
   }
 
   getBySlug(slug) {
-    const cars = this.list();
-    if (cars && typeof cars.then === "function") return cars.then((rows) => rows.find((car) => (car.slug || car.id) === slug) || null);
-    return cars.find((car) => (car.slug || car.id) === slug) || null;
+    if (this.pool) return this.pool.query(
+      "SELECT data_json,status FROM inventory WHERE COALESCE(NULLIF(data_json->>'slug',''), id)=$1 LIMIT 1", [slug],
+    ).then(({ rows }) => rows[0] ? { ...normalizeCar(rows[0].data_json), status: rows[0].status } : null);
+    const row = this.db.prepare("SELECT data_json,status FROM inventory WHERE COALESCE(NULLIF(json_extract(data_json,'$.slug'),''), id)=? LIMIT 1").get(slug);
+    return row ? { ...normalizeCar(JSON.parse(row.data_json)), status: row.status } : null;
   }
 
   save(car) {

@@ -17,6 +17,12 @@ let inventoryUnavailable = false;
 
 async function loadVehicles() {
   let cars;
+  const detail = document.querySelector("#vehicle-detail");
+  const detailSlug = detail ? decodeURIComponent(location.pathname.match(/^\/cars\/([^/]+)$/)?.[1] || new URLSearchParams(location.search).get("car") || detail.dataset.serverVehicleId || "") : "";
+  const detailRequest = detailSlug ? fetch(`/api/vehicles/${encodeURIComponent(detailSlug)}`).then((response) => {
+    if (!response.ok) throw new Error("Could not load vehicle details.");
+    return response.json();
+  }).catch(() => null) : null;
   const embeddedCars = document.querySelector("#initial-cars");
   if (embeddedCars) {
     try {
@@ -34,6 +40,11 @@ async function loadVehicles() {
     } catch {
       throw new Error("Could not load vehicle listings.");
     }
+  }
+  if (detailRequest) {
+    const car = await detailRequest;
+    if (!car) throw new Error("Could not load vehicle details.");
+    cars = [car, ...cars.filter((item) => item.id !== car.id)];
   }
   inventoryUnavailable = false;
   const isBackroomPage = document.body?.classList.contains("backroom-page");
@@ -280,7 +291,7 @@ function renderVehicles() {
     return `
       <article class="car-card" data-id="${escapeHTML(car.id)}">
         <a class="car-image-wrap" href="/cars/${encodeURIComponent(car.slug || car.id)}" aria-label="View ${escapeHTML(car.year)} ${escapeHTML(car.make)} ${escapeHTML(car.model)}">
-          <img class="car-image" src="${escapeHTML(car.image)}" alt="${escapeHTML(`${car.year} ${car.make} ${car.model} exterior`)}" loading="${index < 6 ? "eager" : "lazy"}" decoding="async" ${index < 3 ? 'fetchpriority="high"' : ""} draggable="false">
+          <img class="car-image" src="${escapeHTML(car.image)}" ${car.imageSrcset ? `srcset="${escapeHTML(car.imageSrcset)}" sizes="${escapeHTML(car.imageSizes)}"` : ""} width="1200" height="750" alt="${escapeHTML(`${car.year} ${car.make} ${car.model} exterior`)}" loading="${index < 3 ? "eager" : "lazy"}" decoding="async" ${index < 3 ? 'fetchpriority="high"' : ""} draggable="false">
           <span class="car-badge ${car.status === "Sold" ? "car-badge-sold" : car.status === "Pending" ? "car-badge-pending" : ""}">${escapeHTML(car.badge)}</span>
           <span class="car-condition-tag">${escapeHTML(car.chassis)}</span>
         </a>
@@ -805,6 +816,10 @@ function setupVehiclePage() {
   const galleryImages = car.gallery?.length ? car.gallery : [car.image];
   let activeGalleryIndex = 0;
   if (mainImage) {
+    if (car.imageSrcset && galleryImages[0] === car.image) {
+      mainImage.srcset = car.imageSrcset;
+      mainImage.sizes = car.imageSizes;
+    }
     mainImage.src = galleryImages[0];
     mainImage.alt = `${car.year} Mercedes-Benz ${car.model} exterior`;
     mainImage.draggable = false;
@@ -814,13 +829,21 @@ function setupVehiclePage() {
   if (thumbContainer && galleryImages.length > 0) {
     thumbContainer.innerHTML = galleryImages.map((imgUrl, i) => `
       <button class="thumb-btn ${i === 0 ? "active" : ""}" type="button" data-index="${i}" aria-label="Angle ${i + 1}" aria-current="${i === 0 ? "true" : "false"}">
-        <img src="${imgUrl}" alt="${car.year} Mercedes-Benz ${car.model} photo ${i + 1}" loading="lazy" draggable="false">
+        <img src="${escapeHTML(imgUrl)}" width="160" height="100" alt="${escapeHTML(`${car.year} ${car.make} ${car.model} photo ${i + 1}`)}" loading="lazy" decoding="async" draggable="false">
       </button>
     `).join("");
 
     const showGalleryImage = (index) => {
       activeGalleryIndex = (index + galleryImages.length) % galleryImages.length;
-      if (mainImage) mainImage.src = galleryImages[activeGalleryIndex];
+      if (mainImage) {
+        mainImage.removeAttribute("srcset");
+        mainImage.removeAttribute("sizes");
+        if (activeGalleryIndex === 0 && car.imageSrcset && galleryImages[0] === car.image) {
+          mainImage.srcset = car.imageSrcset;
+          mainImage.sizes = car.imageSizes;
+        }
+        mainImage.src = galleryImages[activeGalleryIndex];
+      }
       thumbContainer.querySelectorAll(".thumb-btn").forEach((button, buttonIndex) => {
         const active = buttonIndex === activeGalleryIndex;
         button.classList.toggle("active", active);
@@ -918,7 +941,7 @@ function setupVehiclePage() {
       return `
       <article class="car-card">
         <a class="car-image-wrap" href="/cars/${encodeURIComponent(r.slug || r.id)}">
-          <img class="car-image" src="${r.image}" alt="${r.year} ${escapeHTML(r.make)} ${r.model} exterior" loading="lazy" draggable="false">
+          <img class="car-image" src="${escapeHTML(r.image)}" width="1200" height="750" alt="${escapeHTML(`${r.year} ${r.make} ${r.model} exterior`)}" loading="lazy" decoding="async" draggable="false">
           <span class="car-badge">${r.badge}</span>
         </a>
         <div class="car-info">

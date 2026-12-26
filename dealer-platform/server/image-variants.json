@@ -1,0 +1,218 @@
+{
+  "/images/cars/c180_front.jpg": [
+    {
+      "url": "/images/cars/c180_front-640.webp",
+      "width": 640,
+      "height": 640
+    },
+    {
+      "url": "/images/cars/c180_front-1200.webp",
+      "width": 1200,
+      "height": 1200
+    }
+  ],
+  "/images/cars/c180_interior.jpg": [
+    {
+      "url": "/images/cars/c180_interior-640.webp",
+      "width": 640,
+      "height": 640
+    },
+    {
+      "url": "/images/cars/c180_interior-1200.webp",
+      "width": 1200,
+      "height": 1199
+    }
+  ],
+  "/images/cars/c180_rear.jpg": [
+    {
+      "url": "/images/cars/c180_rear-640.webp",
+      "width": 640,
+      "height": 640
+    },
+    {
+      "url": "/images/cars/c180_rear-1200.webp",
+      "width": 1200,
+      "height": 1200
+    }
+  ],
+  "/images/cars/c200_front.jpg": [
+    {
+      "url": "/images/cars/c200_front-640.webp",
+      "width": 640,
+      "height": 640
+    },
+    {
+      "url": "/images/cars/c200_front-1200.webp",
+      "width": 1200,
+      "height": 1199
+    }
+  ],
+  "/images/cars/c200_rear.jpg": [
+    {
+      "url": "/images/cars/c200_rear-640.webp",
+      "width": 640,
+      "height": 480
+    },
+    {
+      "url": "/images/cars/c200_rear-1200.webp",
+      "width": 1200,
+      "height": 900
+    }
+  ],
+  "/images/cars/cls350_rear.jpg": [
+    {
+      "url": "/images/cars/cls350_rear-640.webp",
+      "width": 640,
+      "height": 480
+    },
+    {
+      "url": "/images/cars/cls350_rear-1200.webp",
+      "width": 1200,
+      "height": 900
+    }
+  ],
+  "/images/cars/cls350_side.jpg": [
+    {
+      "url": "/images/cars/cls350_side-640.webp",
+      "width": 640,
+      "height": 480
+    },
+    {
+      "url": "/images/cars/cls350_side-1200.webp",
+      "width": 1200,
+      "height": 900
+    }
+  ],
+  "/images/cars/e200_classic.jpg": [
+    {
+      "url": "/images/cars/e200_classic-640.webp",
+      "width": 640,
+      "height": 480
+    },
+    {
+      "url": "/images/cars/e200_classic-1200.webp",
+      "width": 1200,
+      "height": 900
+    }
+  ],
+  "/images/cars/e220d_cockpit.jpg": [
+    {
+      "url": "/images/cars/e220d_cockpit-640.webp",
+      "width": 640,
+      "height": 480
+    },
+    {
+      "url": "/images/cars/e220d_cockpit-1200.webp",
+      "width": 1200,
+      "height": 900
+    }
+  ],
+  "/images/cars/e220d_rear.jpg": [
+    {
+      "url": "/images/cars/e220d_rear-640.webp",
+      "width": 640,
+      "height": 480
+    },
+    {
+      "url": "/images/cars/e220d_rear-1200.webp",
+      "width": 1200,
+      "height": 900
+    }
+  ],
+  "/images/cars/e220d_side.jpg": [
+    {
+      "url": "/images/cars/e220d_side-640.webp",
+      "width": 640,
+      "height": 480
+    },
+    {
+      "url": "/images/cars/e220d_side-1200.webp",
+      "width": 1200,
+      "height": 900
+    }
+  ],
+  "/images/cars/g350d_front.jpg": [
+    {
+      "url": "/images/cars/g350d_front-640.webp",
+      "width": 640,
+      "height": 640
+    },
+    {
+      "url": "/images/cars/g350d_front-1200.webp",
+      "width": 1200,
+      "height": 1200
+    }
+  ],
+  "/images/cars/g350d_headon.jpg": [
+    {
+      "url": "/images/cars/g350d_headon-640.webp",
+      "width": 640,
+      "height": 853
+    },
+    {
+      "url": "/images/cars/g350d_headon-1200.webp",
+      "width": 1200,
+      "height": 1600
+    }
+  ],
+  "/images/cars/g350d_rear.jpg": [
+    {
+      "url": "/images/cars/g350d_rear-640.webp",
+      "width": 640,
+      "height": 480
+    },
+    {
+      "url": "/images/cars/g350d_rear-1200.webp",
+      "width": 1200,
+      "height": 900
+    }
+  ],
+  "/images/cars/ml350_front.jpg": [
+    {
+      "url": "/images/cars/ml350_front-640.webp",
+      "width": 640,
+      "height": 640
+    },
+    {
+      "url": "/images/cars/ml350_front-1200.webp",
+      "width": 1200,
+      "height": 1199
+    }
+  ],
+  "/images/cars/ml350_rear.jpg": [
+    {
+      "url": "/images/cars/ml350_rear-640.webp",
+      "width": 640,
+      "height": 851
+    },
+    {
+      "url": "/images/cars/ml350_rear-1200.webp",
+      "width": 1200,
+      "height": 1596
+    }
+  ],
+  "/images/cars/s320l_front.jpg": [
+    {
+      "url": "/images/cars/s320l_front-640.webp",
+      "width": 640,
+      "height": 640
+    },
+    {
+      "url": "/images/cars/s320l_front-1200.webp",
+      "width": 1200,
+      "height": 1200
+    }
+  ],
+  "/images/cars/s320l_rear.jpg": [
+    {
+      "url": "/images/cars/s320l_rear-640.webp",
+      "width": 640,
+      "height": 640
+    },
+    {
+      "url": "/images/cars/s320l_rear-1200.webp",
+      "width": 1200,
+      "height": 1199
+    }
+  ]
+}

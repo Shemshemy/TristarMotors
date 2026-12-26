@@ -103,3 +103,8 @@ The dealer name, WhatsApp/phone number, Nairobi location, appointment-viewing no
 Vehicle prices are cash prices in Kenyan shillings (KES), formatted for the Kenya locale. Demonstration prices are indicative Kenyan asking-price comparisons, not verified prices for actual Tristar Motors stock. Unpriced vehicles remain in admin but are not shown on the public storefront until their cash price is confirmed.
 
 To run the backend checks, use `npm test`. Before relying on the site for business-critical operations, review identity and authorization, operational monitoring and restore procedures; move leads from browser storage to a protected server-side system; and connect licensed vehicle-history reports and your CRM. Confirm every vehicle's cash price and inventory details with the dealer before publishing them.
+# Storefront performance
+
+The public inventory uses a ten minute process local cache. Inventory changes clear it on the server handling the change. Browser and CDN responses can remain cached for the duration of their HTTP cache policy. Multiple server instances have independent caches.
+
+Local photos have generated 640 and 1200 pixel WebP variants listed in `server/image-variants.json`. R2 uploads store one original object. To use Cloudflare Image Transformations for R2 photos, enable the feature for your Cloudflare zone and set `TRISTAR_IMAGE_TRANSFORM_ORIGIN` to that zone's HTTPS origin. Without it, R2 photos use their stored URL. Instagram imports may retain JPEG or PNG originals.
