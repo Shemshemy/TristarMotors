@@ -60,7 +60,7 @@ function publicCar(car) {
 function listingCar(car, storage) {
   const fields = ["id", "slug", "year", "make", "model", "trim", "body", "type", "class", "chassis", "price", "mileage", "transmission", "drivetrain", "fuel", "engine", "status", "badges", "badge"];
   const image = imagePresentation(mainCarImage(car), storage);
-  return { ...Object.fromEntries(fields.filter((field) => car[field] !== undefined).map((field) => [field, car[field]])), image: image.src, ...(image.srcset ? { imageSrcset: image.srcset, imageSizes: image.sizes } : {}) };
+  return { ...Object.fromEntries(fields.filter((field) => car[field] !== undefined).map((field) => [field, car[field]])), image: image.src, ...(image.srcset ? { imageSrcset: image.srcset, imageSizes: image.sizes } : {}), ...(image.fallback ? { imageFallback: image.fallback } : {}) };
 }
 
 function mainCarImage(car) {
@@ -349,7 +349,7 @@ export function createInventoryApi(inventory, {
     return `${request.headers["x-forwarded-proto"] === "https" ? "https" : "http"}://${host}`;
   };
   const esc = (value = "") => String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
-  const imageAttrs = (image) => `src="${esc(image.src)}" width="${image.width}" height="${image.height}"${image.srcset ? ` srcset="${esc(image.srcset)}" sizes="${esc(image.sizes)}"` : ""}`;
+  const imageAttrs = (image) => `src="${esc(image.src)}" width="${image.width}" height="${image.height}"${image.srcset ? ` srcset="${esc(image.srcset)}" sizes="${esc(image.sizes)}"` : ""}${image.fallback ? ` data-image-fallback="${esc(image.fallback)}"` : ""}`;
   const jsonForHtml = (value) => JSON.stringify(value).replace(/</g, "\\u003c");
   const vehiclePage = async (request, response, car, origin, nonce) => {
     const title = `${car.year} ${car.make} ${car.model}${car.trim ? ` ${car.trim}` : ""} for Sale in Nairobi | Tristar Motors`;
@@ -500,7 +500,7 @@ export function createInventoryApi(inventory, {
     const heroImage = heroCars.length ? heroCars[rotationDay % heroCars.length].image : "/images/cars/g350d_front.jpg";
     let hero = imagePresentation(heroImage, objectStorage, "100vw");
     if (!hero.srcset) hero = imagePresentation("/images/cars/g350d_front.jpg", objectStorage, "100vw");
-    html = html.replace('<div class="hero-photo" aria-hidden="true"><img src="/images/cars/g350d_front-1200.webp" srcset="/images/cars/g350d_front-640.webp 640w, /images/cars/g350d_front-1200.webp 1200w" sizes="100vw" width="1200" height="1200" alt="" loading="eager" fetchpriority="high" decoding="async"></div>',
+    html = html.replace('<div class="hero-photo" aria-hidden="true"><img src="/images/cars/g350d_front-1200.webp" srcset="/images/cars/g350d_front-640.webp 640w, /images/cars/g350d_front-1200.webp 1200w" sizes="100vw" width="1200" height="1200" data-image-fallback="/images/cars/g350d_front.jpg" alt="" loading="eager" fetchpriority="high" decoding="async"></div>',
       `<div class="hero-photo" aria-hidden="true"><img ${imageAttrs(hero)} alt="" loading="eager" fetchpriority="high" decoding="async"></div>`);
     const content = cars.map((car) => {
       const title = `${car.year} ${car.make} ${car.model}${car.trim ? ` ${car.trim}` : ""}`;
@@ -609,7 +609,7 @@ export function createInventoryApi(inventory, {
         const car = await cachedCar(slug, url.search);
         if (!car || !hasDisplayablePrice(car)) { send(response, 404, { error: "Vehicle not found" }); return; }
         const image = imagePresentation(mainCarImage(car), objectStorage, "(max-width: 800px) 100vw, 65vw");
-        send(response, 200, { ...publicCar(car), ...(image.srcset ? { imageSrcset: image.srcset, imageSizes: image.sizes } : {}) }, { "Cache-Control": "public, max-age=300, stale-while-revalidate=3600" });
+        send(response, 200, { ...publicCar(car), ...(image.srcset ? { imageSrcset: image.srcset, imageSizes: image.sizes } : {}), ...(image.fallback ? { imageFallback: image.fallback } : {}) }, { "Cache-Control": "public, max-age=300, stale-while-revalidate=3600" });
         return;
       }
       if (staticDirectory && (request.method === "GET" || request.method === "HEAD") && url.pathname === "/robots.txt") {

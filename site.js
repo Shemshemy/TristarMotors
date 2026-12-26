@@ -15,11 +15,24 @@ const DEALER = {
 let vehicles = [];
 let inventoryUnavailable = false;
 
+function restoreImageSource(image) {
+  if (!(image instanceof HTMLImageElement) || !image.dataset.imageFallback) return;
+  const source = image.dataset.imageFallback;
+  delete image.dataset.imageFallback;
+  image.removeAttribute("srcset");
+  image.removeAttribute("sizes");
+  image.src = source;
+}
+document.addEventListener("error", (event) => restoreImageSource(event.target), true);
+document.querySelectorAll("img[data-image-fallback]").forEach((image) => {
+  if (image.complete && image.naturalWidth === 0) restoreImageSource(image);
+});
+
 async function loadVehicles() {
   let cars;
   const detail = document.querySelector("#vehicle-detail");
   const detailSlug = detail ? decodeURIComponent(location.pathname.match(/^\/cars\/([^/]+)$/)?.[1] || new URLSearchParams(location.search).get("car") || detail.dataset.serverVehicleId || "") : "";
-  const detailRequest = detailSlug ? fetch(`/api/vehicles/${encodeURIComponent(detailSlug)}`).then((response) => {
+  const detailRequest = detailSlug ? fetch(`/api/vehicles/${encodeURIComponent(detailSlug)}?images=original-fallback`).then((response) => {
     if (!response.ok) throw new Error("Could not load vehicle details.");
     return response.json();
   }).catch(() => null) : null;
@@ -34,7 +47,7 @@ async function loadVehicles() {
   }
   if (!Array.isArray(cars)) {
     try {
-      const response = await fetch("/api/cars");
+      const response = await fetch("/api/cars?images=original-fallback");
       if (!response.ok) throw new Error("Inventory service is unavailable.");
       cars = await response.json();
     } catch {
@@ -291,7 +304,7 @@ function renderVehicles() {
     return `
       <article class="car-card" data-id="${escapeHTML(car.id)}">
         <a class="car-image-wrap" href="/cars/${encodeURIComponent(car.slug || car.id)}" aria-label="View ${escapeHTML(car.year)} ${escapeHTML(car.make)} ${escapeHTML(car.model)}">
-          <img class="car-image" src="${escapeHTML(car.image)}" ${car.imageSrcset ? `srcset="${escapeHTML(car.imageSrcset)}" sizes="${escapeHTML(car.imageSizes)}"` : ""} width="1200" height="750" alt="${escapeHTML(`${car.year} ${car.make} ${car.model} exterior`)}" loading="${index < 3 ? "eager" : "lazy"}" decoding="async" ${index < 3 ? 'fetchpriority="high"' : ""} draggable="false">
+          <img class="car-image" src="${escapeHTML(car.image)}" ${car.imageSrcset ? `srcset="${escapeHTML(car.imageSrcset)}" sizes="${escapeHTML(car.imageSizes)}"` : ""} ${car.imageFallback ? `data-image-fallback="${escapeHTML(car.imageFallback)}"` : ""} width="1200" height="750" alt="${escapeHTML(`${car.year} ${car.make} ${car.model} exterior`)}" loading="${index < 3 ? "eager" : "lazy"}" decoding="async" ${index < 3 ? 'fetchpriority="high"' : ""} draggable="false">
           <span class="car-badge ${car.status === "Sold" ? "car-badge-sold" : car.status === "Pending" ? "car-badge-pending" : ""}">${escapeHTML(car.badge)}</span>
           <span class="car-condition-tag">${escapeHTML(car.chassis)}</span>
         </a>
@@ -816,6 +829,7 @@ function setupVehiclePage() {
   const galleryImages = car.gallery?.length ? car.gallery : [car.image];
   let activeGalleryIndex = 0;
   if (mainImage) {
+    if (car.imageFallback) mainImage.dataset.imageFallback = car.imageFallback;
     if (car.imageSrcset && galleryImages[0] === car.image) {
       mainImage.srcset = car.imageSrcset;
       mainImage.sizes = car.imageSizes;
@@ -836,9 +850,11 @@ function setupVehiclePage() {
     const showGalleryImage = (index) => {
       activeGalleryIndex = (index + galleryImages.length) % galleryImages.length;
       if (mainImage) {
+        delete mainImage.dataset.imageFallback;
         mainImage.removeAttribute("srcset");
         mainImage.removeAttribute("sizes");
         if (activeGalleryIndex === 0 && car.imageSrcset && galleryImages[0] === car.image) {
+          if (car.imageFallback) mainImage.dataset.imageFallback = car.imageFallback;
           mainImage.srcset = car.imageSrcset;
           mainImage.sizes = car.imageSizes;
         }
